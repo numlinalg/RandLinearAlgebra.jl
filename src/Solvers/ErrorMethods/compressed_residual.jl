@@ -39,14 +39,24 @@ function complete_error(
 end
 
 function compute_error(
-        error::CompressedResidualRecipe, 
-        solver::SolverRecipe, 
-        A::AbstractMatrix, 
+        error::CompressedResidualRecipe,
+        solver::SolverRecipe,
+        x::AbstractVector,
+        A::AbstractMatrix,
         b::AbstractVector
     )
     rows_s = size(solver.compressor, 1)
     error.residual_view = view(error.residual, 1:rows_s)
     copyto!(error.residual_view, solver.vec_view)
-    mul!(error.residual_view, solver.mat_view, solver.solution_vec, -1.0, 1.0)
+    mul!(error.residual_view, solver.mat_view, x, -1.0, 1.0)
     return norm(error.residual_view)
+end
+
+function compute_error(
+        error::CompressedResidualRecipe,
+        solver::SolverRecipe,
+        A::AbstractMatrix,
+        b::AbstractVector
+    )
+    return compute_error(error, solver, solver.solution_vec, A, b)
 end

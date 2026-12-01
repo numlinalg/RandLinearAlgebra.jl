@@ -87,12 +87,15 @@ end
                     b
                 )
 
-                # compute the error value
-                err_val = compute_error(error_rec, solver_rec, A, b)
+                # compute the error value with the 5-arg form (x passed directly)
+                err_val = compute_error(error_rec, solver_rec, x, A, b)
+                # the 4-arg form delegates using solver.solution_vec
+                err_val_deleg = compute_error(error_rec, solver_rec, A, b)
                 # compute the residual
                 res = Sb - SA * x
                 # compute norm squared of residual
                 @test norm(res) ≈ err_val
+                @test norm(res) ≈ err_val_deleg
             end
 
         end

@@ -30,12 +30,22 @@ function complete_error(
 end
 
 function compute_error(
-        error::FullResidualRecipe, 
-        solver::SolverRecipe, 
-        A::AbstractMatrix, 
+        error::FullResidualRecipe,
+        solver::SolverRecipe,
+        x::AbstractVector,
+        A::AbstractMatrix,
         b::AbstractVector
     )::Float64
     copyto!(error.residual, b)
-    mul!(error.residual, A, solver.solution_vec, -1.0, 1.0)
+    mul!(error.residual, A, x, -1.0, 1.0)
     return norm(error.residual)
+end
+
+function compute_error(
+        error::FullResidualRecipe,
+        solver::SolverRecipe,
+        A::AbstractMatrix,
+        b::AbstractVector
+    )::Float64
+    return compute_error(error, solver, solver.solution_vec, A, b)
 end
