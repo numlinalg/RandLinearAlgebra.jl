@@ -1,18 +1,15 @@
 # Test Mocks
 
-Many tests need a small stand-in for a `Compressor` or `CompressorRecipe`. Instead of each
+Many tests need a small stand-in for a `Compressor`, an `Approximator` or their recipes. 
+Instead of each
 file defining its own, shared mock types live in `test/test_helpers/mocks/`.
-
-!!! note
-    Only the compressor mocks exist so far. Other families (approximators, solvers and so on)
-    still use types defined locally in each test file.
 
 ## Where mocks live and how they load
 
 - Each family has one file, `mock_<family>.jl`, that defines one module, for example
   `MockCompressors` in `mock_compressors.jl`. The module exports `Mock*` names.
 - `preamble.jl` includes every mock file, so each test module has its own copy.
-- A test opts in with `using .MockCompressors`.
+- A test opts in with `using .MockCompressors`, `using .MockApproximators`, or both.
 
 Because a mock is copied into each test module, a method defined on a mock in one file never
 affects another file.
@@ -28,8 +25,8 @@ A family offers types by behavior. A test uses the lowest tier that exercises wh
   `mul!` with five arguments lets the three-argument, adjoint and binary `*` methods be
   tested through it.
 
-If one test file needs two tiers, split the file instead of defining extra methods partway
-through it.
+Never define extra methods on a mock partway through a test file; split the file instead. A
+file may use several tiers that are already defined in the mock.
 
 ## Naming
 
@@ -51,6 +48,20 @@ All recipe types are mutable, with `n_rows::Int64` and `n_cols::Int64`.
 `MockUpdateCompressorRecipe` has no default for `status`. A test passes it explicitly, for
 example `MockUpdateCompressorRecipe(3, 4, false)`, and checks it before and after the update.
 
+## `MockApproximators`
+
+All recipe types are mutable, with `n_rows::Int64` and `n_cols::Int64`. The technique types
+(`MockApproximator`, `MockCompleteApproximator`, `MockRapproxApproximator`) have no fields.
+
+| Type | Tier | Extra fields | Methods defined | Used by |
+|:-----|:-----|:-------------|:----------------|:--------|
+| `MockApproximator` | inert | none | none | `approximator_abstract_types` |
+| `MockApproximatorRecipe` | inert | none | none | `approximator_abstract_{adjoint,multiplication_errors}`, `approximator_error_abstract_types`, `compressor_abstract_dimchecks`, `rapproximate_abstract_interface` |
+| `MockMul5ApproximatorRecipe` | 5-argument `mul!` | none | left `mul!` fills `-1`, right fills `-2` | `approximator_abstract_multiplication_5arg` |
+| `MockCompleteApproximator` | complete | none | `complete_approximator` returns `MockApproximatorRecipe(size(A)...)` | `approximator_abstract_types`, `rapproximate_abstract_interface` |
+| `MockRapproxApproximator` | rapproximate | none | `complete_approximator` returns `MockRapproxApproximatorRecipe(size(A)..., false)` | `rapproximate_abstract_interface` |
+| `MockRapproxApproximatorRecipe` | rapproximate | `status::Bool` | `rapproximate!` sets `status` and returns `nothing` | `rapproximate_abstract_interface` |
+
 ## Adding a mock
 
 1. Add the type to the family's file, or create `mock_<family>.jl` with a new module and
@@ -67,7 +78,7 @@ Run the full suite afterwards, since the preamble change affects every test file
 
 ## API
 
-### Types
+### `MockCompressors` types
 
 ```@docs
 MockCompressors
@@ -78,7 +89,7 @@ MockCompressors.MockMul3CompressorRecipe
 MockCompressors.MockUpdateCompressorRecipe
 ```
 
-### Methods
+### `MockCompressors` methods
 
 ```@docs
 MockCompressors.mul!(::AbstractArray, ::MockCompressors.MockMul5CompressorRecipe, ::AbstractArray, ::Number, ::Number)
@@ -86,4 +97,26 @@ MockCompressors.mul!(::AbstractArray, ::AbstractArray, ::MockCompressors.MockMul
 MockCompressors.mul!(::AbstractArray, ::MockCompressors.MockMul3CompressorRecipe, ::AbstractArray)
 MockCompressors.mul!(::AbstractArray, ::AbstractArray, ::MockCompressors.MockMul3CompressorRecipe)
 MockCompressors.update_compressor!(::MockCompressors.MockUpdateCompressorRecipe)
+```
+
+### `MockApproximators` types
+
+```@docs
+MockApproximators
+MockApproximators.MockApproximator
+MockApproximators.MockApproximatorRecipe
+MockApproximators.MockMul5ApproximatorRecipe
+MockApproximators.MockCompleteApproximator
+MockApproximators.MockRapproxApproximator
+MockApproximators.MockRapproxApproximatorRecipe
+```
+
+### `MockApproximators` methods
+
+```@docs
+MockApproximators.mul!(::AbstractArray, ::MockApproximators.MockMul5ApproximatorRecipe, ::AbstractArray, ::Number, ::Number)
+MockApproximators.mul!(::AbstractArray, ::AbstractArray, ::MockApproximators.MockMul5ApproximatorRecipe, ::Number, ::Number)
+MockApproximators.complete_approximator(::MockApproximators.MockCompleteApproximator, ::AbstractMatrix)
+MockApproximators.complete_approximator(::MockApproximators.MockRapproxApproximator, ::AbstractMatrix)
+MockApproximators.rapproximate!(::MockApproximators.MockRapproxApproximatorRecipe, ::AbstractMatrix)
 ```

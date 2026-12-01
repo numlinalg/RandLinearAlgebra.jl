@@ -4,6 +4,7 @@ using RandLinearAlgebra
 
 # Load the test mocks so the Developer Guide can render their docstrings
 include(joinpath(@__DIR__, "..", "test", "test_helpers", "mocks", "mock_compressors.jl"))
+include(joinpath(@__DIR__, "..", "test", "test_helpers", "mocks", "mock_approximators.jl"))
 
 bib = CitationBibliography(
     joinpath(@__DIR__, "src", "refs.bib");
@@ -15,7 +16,7 @@ makedocs(
     collapselevel=1,
     ),
     plugins=[bib],
-    modules = [RandLinearAlgebra, MockCompressors],
+    modules = [RandLinearAlgebra, MockCompressors, MockApproximators],
     pages = [
         "Home" => "index.md",
         "Manual" => [

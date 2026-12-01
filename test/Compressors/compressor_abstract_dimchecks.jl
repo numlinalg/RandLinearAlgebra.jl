@@ -1,19 +1,16 @@
 module compressor_abstract_dimchecks
 include("../test_helpers/preamble.jl")
 using .MockCompressors
+using .MockApproximators
 
 #####################
 # Testing Parameters
 ##################### 
-mutable struct TestApproximatorRecipe <: ApproximatorRecipe
-    n_rows::Int64
-    n_cols::Int64
-end
 s = 3
 n_rows = 4
 n_cols = 5
 S = MockCompressorRecipe(s, n_rows)
-P = TestApproximatorRecipe(s, n_rows)
+P = MockApproximatorRecipe(s, n_rows)
 @testset "Compressor Multiplication Dimension Checks" begin
     ########################
     # Matrix-Vector methods 
