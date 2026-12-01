@@ -77,6 +77,18 @@ include("../../test_helpers/preamble.jl")
             x_sol = zeros(type, 10)
             ldiv!(x_sol, ss_recipe, b)
             @test isapprox(x_sol, A \ b; rtol=sqrt(eps(real(type))))
+
+            # a nonzero `x` on entry must not change the minimum-norm solution
+            fill!(x_sol, one(type))
+            update_sub_solver!(ss_recipe, A)
+            ldiv!(x_sol, ss_recipe, b)
+            @test isapprox(x_sol, A \ b; rtol=sqrt(eps(real(type))))
+
+            # a nonzero `x` on entry must not change the minimum-norm solution
+            fill!(x_sol, one(type))
+            update_sub_solver!(ss_recipe, A)
+            ldiv!(x_sol, ss_recipe, b)
+            @test isapprox(x_sol, A \ b; rtol=sqrt(eps(real(type))))
         end
     end
 
