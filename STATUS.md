@@ -26,8 +26,8 @@ Test infrastructure cleanup, done in small steps.
   `vp/test-mocks-compressor` for #197, with `docs/src/dev/` and the `Development` entry in
   `docs/make.jl` removed before the PR.
   - `main` now has no `docs/src/dev/` (#197 merged). If `vp/test-mocks` merges `main`, git
-    will delete the plan docs there; restore them from history. `vp/test-mocks` has not yet
-    been merged with `main`, so it lacks the Developer Guide until it does.
+    will delete the plan docs there; restore them from history. Done on 2026-12-01: `vp/test-mocks`
+    now matches `main` plus the restored plan docs and `Development` nav entry.
 - **Workflow:**
   - Mocks live in `test/test_helpers/mocks/mock_<family>.jl`, one module per family, included
     from `preamble.jl`; tests opt in with `using`.
@@ -62,8 +62,7 @@ Test infrastructure cleanup, done in small steps.
 
 | # | Step | Suggested due |
 |:--|:-----|:--------------|
-| 1 | Merge `main` into `vp/test-mocks`; restore `docs/src/dev/` plan docs deleted by the merge; check `docs/make.jl` | 2026-12-04 |
-| 2 | Follow up on #185 (changes requested, no author update yet) | 2026-12-04 |
-| 3 | Write detailed plan for Mock 2 (`MockApproximators`); revisit Mocks 3-8 | 2026-12-11 |
-| 4 | Plan how to restructure the throw-first stub tests so their stubs can be shared | 2026-12-11 |
-| 5 | Extend mock consolidation to Approximators and Solvers tests (Mocks 2-7) | 2027-01-15 |
+| 1 | Follow up on #185 (changes requested, no author update yet) | 2026-12-04 |
+| 2 | Write detailed plan for Mock 2 (`MockApproximators`); revisit Mocks 3-8 | 2026-12-11 |
+| 3 | Plan how to restructure the throw-first stub tests so their stubs can be shared | 2026-12-11 |
+| 4 | Extend mock consolidation to Approximators and Solvers tests (Mocks 2-7) | 2027-01-15 |
