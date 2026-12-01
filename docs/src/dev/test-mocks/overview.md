@@ -8,10 +8,11 @@ family at a time, without changing what any test checks.
 ## Current status
 
 - **State:** Mock 1 is done and merged into `main` in PR #197 (2026-11-24). The detailed plan
-  for Mock 2 is approved (2026-12-01); no code written yet. Mocks 3-8 are not started. `vp/test-mocks` has
+  for Mock 2 is approved (2026-12-01); its Increment 1 is written on
+  `vp/test-mocks-approximator` and awaits approval. Mocks 3-8 are not started. `vp/test-mocks` has
   been brought up to `main`, and these plan docs and the `Development` entry in
   `docs/make.jl` were restored on it afterwards; they are not on `main`.
-- **Next step:** Increment 1 stub gate of the [Mock 2 plan](mock2_approximators.md).
+- **Next step:** Approve Increment 1 of the [Mock 2 plan](mock2_approximators.md).
 - **Last updated:** 2026-12-01
 
 Update this section, and the one in the active mock's file, at every gate.

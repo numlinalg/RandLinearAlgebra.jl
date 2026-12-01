@@ -4,9 +4,10 @@ Part of the [test mock consolidation](overview.md). Risk: low.
 
 ## Current status
 
-- **State:** Plan approved with all three recommended decisions (2026-12-01). No code
-  written yet.
-- **Next step:** Increment 1 stub gate (module, inert tier, docstrings, docs page).
+- **State:** Plan approved (2026-12-01). Increment 1 stub and migrations written on
+  `vp/test-mocks-approximator` (uncommitted); full suite passed (3250/3250). Awaiting
+  approval of the stub and migrations.
+- **Next step:** Approve and commit Increment 1, then the Increment 2 stub gate.
 - **Last updated:** 2026-12-01
 
 !!! warning "Before opening a PR"
@@ -163,8 +164,8 @@ All three were accepted as recommended.
 
 - [x] Plan and decisions approved (2026-12-01)
 - [ ] Increment 1: inert tier + docs wiring + `adjoint`, `dimchecks`, `error_types`
-  - [ ] stub + migration outline approved
-  - [ ] migrations approved (full suite)
+  - [ ] stub + migration outline approved (written, awaiting approval)
+  - [ ] migrations approved (written; full suite passed 3250/3250, awaiting approval)
 - [ ] Increment 2: `Mul5` tier + split `multiplication`
   - [ ] stub + migration outline approved
   - [ ] migrations approved

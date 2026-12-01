@@ -9,5 +9,6 @@ import LinearAlgebra: mul!
 include("field_test_macros.jl")
 include("approx_tol.jl")
 include("mocks/mock_compressors.jl")
+include("mocks/mock_approximators.jl")
 using .FieldTest
 using .ApproxTol
