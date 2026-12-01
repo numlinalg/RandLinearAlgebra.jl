@@ -15,8 +15,10 @@ functionality.
 """
 module MockApproximators
 using RandLinearAlgebra
+import LinearAlgebra: mul!
 
 export MockApproximator, MockApproximatorRecipe
+export MockMul5ApproximatorRecipe
 
 """
     MockApproximator <: Approximator
@@ -41,6 +43,53 @@ checks), and to check that `rapproximate!`, `mul!` and approximator-error fallba
 mutable struct MockApproximatorRecipe <: ApproximatorRecipe
     n_rows::Int64
     n_cols::Int64
+end
+
+"""
+    MockMul5ApproximatorRecipe <: ApproximatorRecipe
+
+Working-tier `ApproximatorRecipe` that defines only the two five-argument `mul!` methods.
+The library's three-argument, adjoint and binary `*` methods all reduce to these, so they can
+be tested through this type. A left multiplication fills the output with `-1` and a right
+multiplication fills it with `-2`.
+
+# Fields
+- `n_rows::Int64`, the number of rows of the approximation.
+- `n_cols::Int64`, the number of columns of the approximation.
+"""
+mutable struct MockMul5ApproximatorRecipe <: ApproximatorRecipe
+    n_rows::Int64
+    n_cols::Int64
+end
+
+"""
+    mul!(C, R::MockMul5ApproximatorRecipe, A, alpha, beta)
+
+Left five-argument multiplication. Fills `C` with `-1`.
+"""
+function mul!(
+    C::AbstractArray,
+    R::MockMul5ApproximatorRecipe,
+    A::AbstractArray,
+    alpha::Number,
+    beta::Number,
+)
+    fill!(C, -1)
+end
+
+"""
+    mul!(C, A, R::MockMul5ApproximatorRecipe, alpha, beta)
+
+Right five-argument multiplication. Fills `C` with `-2`.
+"""
+function mul!(
+    C::AbstractArray,
+    A::AbstractArray,
+    R::MockMul5ApproximatorRecipe,
+    alpha::Number,
+    beta::Number,
+)
+    fill!(C, -2)
 end
 
 end

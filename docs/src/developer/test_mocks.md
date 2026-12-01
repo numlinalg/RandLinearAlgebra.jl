@@ -55,7 +55,8 @@ All recipe types are mutable, with `n_rows::Int64` and `n_cols::Int64`.
 | Type | Tier | Extra fields | Methods defined | Used by |
 |:-----|:-----|:-------------|:----------------|:--------|
 | `MockApproximator` | inert | none | none | none yet |
-| `MockApproximatorRecipe` | inert | none | none | `approximator_abstract_adjoint`, `approximator_error_abstract_types`, `compressor_abstract_dimchecks` |
+| `MockApproximatorRecipe` | inert | none | none | `approximator_abstract_{adjoint,multiplication_errors}`, `approximator_error_abstract_types`, `compressor_abstract_dimchecks` |
+| `MockMul5ApproximatorRecipe` | 5-argument `mul!` | none | left `mul!` fills `-1`, right fills `-2` | `approximator_abstract_multiplication_5arg` |
 
 ## Adding a mock
 
@@ -100,4 +101,12 @@ MockCompressors.update_compressor!(::MockCompressors.MockUpdateCompressorRecipe)
 MockApproximators
 MockApproximators.MockApproximator
 MockApproximators.MockApproximatorRecipe
+MockApproximators.MockMul5ApproximatorRecipe
+```
+
+### `MockApproximators` methods
+
+```@docs
+MockApproximators.mul!(::AbstractArray, ::MockApproximators.MockMul5ApproximatorRecipe, ::AbstractArray, ::Number, ::Number)
+MockApproximators.mul!(::AbstractArray, ::AbstractArray, ::MockApproximators.MockMul5ApproximatorRecipe, ::Number, ::Number)
 ```

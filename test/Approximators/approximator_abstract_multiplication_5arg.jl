@@ -1,73 +1,12 @@
-module approximator_abstract_multiplication
+module approximator_abstract_multiplication_5arg
 include("../test_helpers/preamble.jl")
+using .MockApproximators
 
 #####################
 # Testing Parameters
-##################### 
-mutable struct TestApproximatorRecipe <: ApproximatorRecipe
-    n_rows::Int64
-    n_cols::Int64
-end
+#####################
 s_rows = 3
 s_cols = 4
-TestApproximatorRecipe() = TestApproximatorRecipe(s_rows, s_cols)
-
-@testset "Approximator Recipe Multiplication Errors" begin 
-    # Test Set Parameters 
-    x = ones(2)
-    y = ones(2)
-    A = ones(2, 2)
-    C = ones(2, 2) 
-
-    # Five argument muls 
-    @test_throws ArgumentError mul!(C, TestApproximatorRecipe(), A, 1.0, 1.0)
-    @test_throws ArgumentError mul!(C, A, TestApproximatorRecipe(), 1.0, 1.0)
-    @test_throws ArgumentError mul!(x, TestApproximatorRecipe(), y, 1.0, 1.0)
-    @test_throws ArgumentError mul!(x, y, TestApproximatorRecipe(), 1.0, 1.0)
-
-    # Three argument muls 
-    @test_throws ArgumentError mul!(C, TestApproximatorRecipe(), A)
-    @test_throws ArgumentError mul!(C, A, TestApproximatorRecipe())
-    @test_throws ArgumentError mul!(x, TestApproximatorRecipe(), y)
-    @test_throws ArgumentError mul!(x, y, TestApproximatorRecipe())
-
-    # Binary muls 
-    @test_throws ArgumentError TestApproximatorRecipe()*A 
-    @test_throws ArgumentError A*TestApproximatorRecipe() 
-    @test_throws ArgumentError TestApproximatorRecipe()*y
-    @test_throws ArgumentError y*TestApproximatorRecipe()
-
-    # Five argument muls for adjoint 
-    @test_throws ArgumentError mul!(C, TestApproximatorRecipe()', A, 1.0, 1.0)
-    @test_throws ArgumentError mul!(C, A, TestApproximatorRecipe()', 1.0, 1.0)
-    @test_throws ArgumentError mul!(y, TestApproximatorRecipe()', x, 1.0, 1.0)
-    @test_throws ArgumentError mul!(x, y, TestApproximatorRecipe()', 1.0, 1.0)
-
-    # Three arguments muls for adjoint 
-    @test_throws ArgumentError mul!(C, TestApproximatorRecipe()', A)
-    @test_throws ArgumentError mul!(C, A, TestApproximatorRecipe()')
-    @test_throws ArgumentError mul!(y, TestApproximatorRecipe()', x)
-    @test_throws ArgumentError mul!(y, x, TestApproximatorRecipe()')
-
-    # Binary muls 
-    @test_throws ArgumentError TestApproximatorRecipe()'*A 
-    @test_throws ArgumentError A*TestApproximatorRecipe()' 
-    @test_throws ArgumentError TestApproximatorRecipe()'*y
-    @test_throws ArgumentError y*TestApproximatorRecipe()' 
-end
-
-#################################
-# Additional Testing Parameters 
-#################################
-
-# Left 5 Arg mul: S*A, C[i,j] =-1
-mul!(C::AbstractArray, S::TestApproximatorRecipe, A::AbstractArray, alpha::Number, 
-    β::Number) = fill!(C, -1)
-
-# Right mul: A*S, C[i,j] = -2
-mul!(C::AbstractArray, A::AbstractArray, S::TestApproximatorRecipe, alpha::Number, 
-    β::Number) = fill!(C, -2)
-
 c_rows = 2
 c_cols = 3
 a_rows = 5
@@ -77,7 +16,7 @@ a_cols = 8
     for C in [zeros(c_rows), zeros(c_rows, c_cols)], 
         A in [zeros(a_rows), zeros(a_rows, a_cols)]
         
-        S = TestApproximatorRecipe()
+        S = MockMul5ApproximatorRecipe(s_rows, s_cols)
 
         ##########################
         # 5 Arg mul
