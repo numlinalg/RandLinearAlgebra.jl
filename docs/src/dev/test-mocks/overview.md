@@ -8,11 +8,12 @@ family at a time, without changing what any test checks.
 ## Current status
 
 - **State:** Mock 1 is done and merged into `main` in PR #197 (2026-11-24). The detailed plan
-  for Mock 2 is approved (2026-12-01); Increments 1 and 2 are committed on
-  `vp/test-mocks-approximator`. Mocks 3-8 are not started. `vp/test-mocks` has
+  for Mock 2 is approved (2026-12-01); all three increments are committed on
+  `vp/test-mocks-approximator`; the PR is not yet open. Mocks 3-8 are not started. `vp/test-mocks` has
   been brought up to `main`, and these plan docs and the `Development` entry in
   `docs/make.jl` were restored on it afterwards; they are not on `main`.
-- **Next step:** Increment 3 stub gate of the [Mock 2 plan](mock2_approximators.md).
+- **Next step:** Mock 2 before-PR cleanup and PR, then the detailed plan for Mock 3 (check
+  PR #185 first).
 - **Last updated:** 2026-12-01
 
 Update this section, and the one in the active mock's file, at every gate.
@@ -48,7 +49,7 @@ Rows are in execution order.
 | Item | Scope | Risk | Plan |
 |:-----|:------|:-----|:-----|
 | Mock 1 | `CompressorRecipe` with `n_rows`, `n_cols` (tiered) | Low | [Mock 1](mock1_compressors.md) (done) |
-| Mock 2 | `Approximator` and `ApproximatorRecipe` (tiered) | Low | [Mock 2](mock2_approximators.md) (detailed, approved) |
+| Mock 2 | `Approximator` and `ApproximatorRecipe` (tiered) | Low | [Mock 2](mock2_approximators.md) (detailed, increments committed) |
 | Mock 3 | Right-sketch compressor with `op` | Medium | Provisional, below |
 | Mock 4 | Left-sketch compressor with `op` | Medium-high | Provisional, below |
 | Mock 5 | `SolverError` and recipe | High | Provisional, below |
@@ -59,7 +60,7 @@ Rows are in execution order.
 ## Status checklist
 
 - [x] Mock 1
-- [ ] Mock 2 (plan approved)
+- [ ] Mock 2 (all increments committed; PR pending)
 - [ ] Mock 3
 - [ ] Mock 4
 - [ ] Mock 5

@@ -1,15 +1,6 @@
 module approximators_abstract_types
 include("../test_helpers/preamble.jl")
-import RandLinearAlgebra: complete_approximator
-
-
-#############################
-# Initial Testing Parameters
-#############################
-struct TestApproximator <: Approximator end
-struct TestApproximatorRecipe <: ApproximatorRecipe
-    code::Int64
-end
+using .MockApproximators
 
 ########################################
 # Tests for Approximator Abstract Types
@@ -23,21 +14,15 @@ end
 @testset "Approximator Completion Errors" begin
     A = ones(2,2)
         
-    @test_throws ArgumentError complete_approximator(TestApproximator(), A)
+    @test_throws ArgumentError complete_approximator(MockApproximator(), A)
 end
-
-#############################
-# Update Testing Parameters 
-#############################
-complete_approximator(approx::TestApproximator, A::AbstractMatrix) = 
-    TestApproximatorRecipe(1)
 
 @testset "Approximator Completion" begin
     A =ones(2, 2)
 
-    approx = complete_approximator(TestApproximator(), A) 
-    @test approx isa TestApproximatorRecipe
-    @test approx.code == 1
+    approx = complete_approximator(MockCompleteApproximator(), A) 
+    @test approx isa MockApproximatorRecipe
+    @test size(approx) == size(A)
 end
 
 end

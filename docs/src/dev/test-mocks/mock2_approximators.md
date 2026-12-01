@@ -4,9 +4,10 @@ Part of the [test mock consolidation](overview.md). Risk: low.
 
 ## Current status
 
-- **State:** Plan approved (2026-12-01). Increments 1 and 2 approved and committed on
+- **State:** Plan approved (2026-12-01). All three increments approved and committed on
   `vp/test-mocks-approximator` (full suite passed, 3250/3250, after each).
-- **Next step:** Increment 3 stub gate (`Complete` and `Rapprox` tiers).
+- **Next step:** Before-PR cleanup (delete `docs/src/dev/` and the `Development` entry in
+  `docs/make.jl`), then open the PR.
 - **Last updated:** 2026-12-01
 
 !!! warning "Before opening a PR"
@@ -168,7 +169,7 @@ All three were accepted as recommended.
 - [x] Increment 2: `Mul5` tier + split `multiplication`
   - [x] stub + migration outline approved
   - [x] migrations approved (full suite passed, 3250/3250)
-- [ ] Increment 3: `Complete`, `Rapprox` tiers + `types`, `rapproximate_interface`
-  - [ ] stub + migration outline approved
-  - [ ] migrations approved (full suite)
+- [x] Increment 3: `Complete`, `Rapprox` tiers + `types`, `rapproximate_interface`
+  - [x] stub + migration outline approved
+  - [x] migrations approved (full suite passed, 3250/3250)
 - [ ] Before PR: delete `docs/src/dev/` and the `Development` entry in `docs/make.jl`

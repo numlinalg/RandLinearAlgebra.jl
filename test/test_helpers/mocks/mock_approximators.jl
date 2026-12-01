@@ -16,9 +16,12 @@ functionality.
 module MockApproximators
 using RandLinearAlgebra
 import LinearAlgebra: mul!
+import RandLinearAlgebra: complete_approximator, rapproximate!
 
 export MockApproximator, MockApproximatorRecipe
 export MockMul5ApproximatorRecipe
+export MockCompleteApproximator
+export MockRapproxApproximator, MockRapproxApproximatorRecipe
 
 """
     MockApproximator <: Approximator
@@ -90,6 +93,69 @@ function mul!(
     beta::Number,
 )
     fill!(C, -2)
+end
+
+"""
+    MockCompleteApproximator <: Approximator
+
+Working-tier `Approximator` that defines only `complete_approximator`, which returns an
+inert `MockApproximatorRecipe`. Use it to test completion dispatch, and to check that
+`rapproximate` throws an `ArgumentError` from `rapproximate!` once completion succeeds.
+"""
+struct MockCompleteApproximator <: Approximator end
+
+"""
+    complete_approximator(approx::MockCompleteApproximator, A)
+
+Returns `MockApproximatorRecipe(size(A, 1), size(A, 2))`.
+"""
+function complete_approximator(approx::MockCompleteApproximator, A::AbstractMatrix)
+    return MockApproximatorRecipe(size(A, 1), size(A, 2))
+end
+
+"""
+    MockRapproxApproximator <: Approximator
+
+Working-tier `Approximator` whose `complete_approximator` returns a
+`MockRapproxApproximatorRecipe` with `status` set to `false`. Use it to test `rapproximate`,
+which completes the recipe and then calls `rapproximate!` on it.
+"""
+struct MockRapproxApproximator <: Approximator end
+
+"""
+    MockRapproxApproximatorRecipe <: ApproximatorRecipe
+
+Working-tier `ApproximatorRecipe` that defines only `rapproximate!`. The `status` field
+records whether `rapproximate!` has run.
+
+# Fields
+- `n_rows::Int64`, the number of rows of the approximation.
+- `n_cols::Int64`, the number of columns of the approximation.
+- `status::Bool`, `false` until `rapproximate!` runs.
+"""
+mutable struct MockRapproxApproximatorRecipe <: ApproximatorRecipe
+    n_rows::Int64
+    n_cols::Int64
+    status::Bool
+end
+
+"""
+    complete_approximator(approx::MockRapproxApproximator, A)
+
+Returns `MockRapproxApproximatorRecipe(size(A, 1), size(A, 2), false)`.
+"""
+function complete_approximator(approx::MockRapproxApproximator, A::AbstractMatrix)
+    return MockRapproxApproximatorRecipe(size(A, 1), size(A, 2), false)
+end
+
+"""
+    rapproximate!(approx::MockRapproxApproximatorRecipe, A)
+
+Sets `approx.status` to `true` and returns `nothing`.
+"""
+function rapproximate!(approx::MockRapproxApproximatorRecipe, A::AbstractMatrix)
+    approx.status = true
+    return nothing
 end
 
 end

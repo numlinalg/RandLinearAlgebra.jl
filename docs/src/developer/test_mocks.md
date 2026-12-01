@@ -50,13 +50,17 @@ example `MockUpdateCompressorRecipe(3, 4, false)`, and checks it before and afte
 
 ## `MockApproximators`
 
-All recipe types are mutable, with `n_rows::Int64` and `n_cols::Int64`.
+All recipe types are mutable, with `n_rows::Int64` and `n_cols::Int64`. The technique types
+(`MockApproximator`, `MockCompleteApproximator`, `MockRapproxApproximator`) have no fields.
 
 | Type | Tier | Extra fields | Methods defined | Used by |
 |:-----|:-----|:-------------|:----------------|:--------|
-| `MockApproximator` | inert | none | none | none yet |
-| `MockApproximatorRecipe` | inert | none | none | `approximator_abstract_{adjoint,multiplication_errors}`, `approximator_error_abstract_types`, `compressor_abstract_dimchecks` |
+| `MockApproximator` | inert | none | none | `approximator_abstract_types` |
+| `MockApproximatorRecipe` | inert | none | none | `approximator_abstract_{adjoint,multiplication_errors}`, `approximator_error_abstract_types`, `compressor_abstract_dimchecks`, `rapproximate_abstract_interface` |
 | `MockMul5ApproximatorRecipe` | 5-argument `mul!` | none | left `mul!` fills `-1`, right fills `-2` | `approximator_abstract_multiplication_5arg` |
+| `MockCompleteApproximator` | complete | none | `complete_approximator` returns `MockApproximatorRecipe(size(A)...)` | `approximator_abstract_types`, `rapproximate_abstract_interface` |
+| `MockRapproxApproximator` | rapproximate | none | `complete_approximator` returns `MockRapproxApproximatorRecipe(size(A)..., false)` | `rapproximate_abstract_interface` |
+| `MockRapproxApproximatorRecipe` | rapproximate | `status::Bool` | `rapproximate!` sets `status` and returns `nothing` | `rapproximate_abstract_interface` |
 
 ## Adding a mock
 
@@ -102,6 +106,9 @@ MockApproximators
 MockApproximators.MockApproximator
 MockApproximators.MockApproximatorRecipe
 MockApproximators.MockMul5ApproximatorRecipe
+MockApproximators.MockCompleteApproximator
+MockApproximators.MockRapproxApproximator
+MockApproximators.MockRapproxApproximatorRecipe
 ```
 
 ### `MockApproximators` methods
@@ -109,4 +116,7 @@ MockApproximators.MockMul5ApproximatorRecipe
 ```@docs
 MockApproximators.mul!(::AbstractArray, ::MockApproximators.MockMul5ApproximatorRecipe, ::AbstractArray, ::Number, ::Number)
 MockApproximators.mul!(::AbstractArray, ::AbstractArray, ::MockApproximators.MockMul5ApproximatorRecipe, ::Number, ::Number)
+MockApproximators.complete_approximator(::MockApproximators.MockCompleteApproximator, ::AbstractMatrix)
+MockApproximators.complete_approximator(::MockApproximators.MockRapproxApproximator, ::AbstractMatrix)
+MockApproximators.rapproximate!(::MockApproximators.MockRapproxApproximatorRecipe, ::AbstractMatrix)
 ```
