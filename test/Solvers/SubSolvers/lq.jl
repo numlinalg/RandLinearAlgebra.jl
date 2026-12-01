@@ -80,6 +80,33 @@ include("../../test_helpers/preamble.jl")
         end
     end
 
+    # The LAPACK method requires `x` to have the element type of the factored matrix, so a
+    # BLAS element type with a different `x` type takes the generic, allocating fallback
+    @testset "LQ SubSolver: ldiv! for a BLAS element type with a different x type" begin
+        Random.seed!(2)
+        for (type, xtype) in [(Float32, Float64), (Float64, Float32), (ComplexF32, ComplexF64)]
+            tol = sqrt(max(eps(real(type)), eps(real(xtype))))
+            A = rand(type, 3, 10)
+            b = rand(type, 3)
+            x = zeros(xtype, 10)
+            ss_recipe = complete_sub_solver(LQSolver(), A)
+            update_sub_solver!(ss_recipe, A)
+            ldiv!(x, ss_recipe, b)
+            @test isapprox(x, A \ b; rtol=tol)
+
+            # a nonzero `x` on entry must not change the result
+            fill!(x, one(xtype))
+            update_sub_solver!(ss_recipe, A)
+            ldiv!(x, ss_recipe, b)
+            @test isapprox(x, A \ b; rtol=tol)
+
+            # the fallback method is used, not the one for matching element types
+            same = zeros(type, 10)
+            @test which(ldiv!, typeof.((x, ss_recipe, b))) !=
+                which(ldiv!, typeof.((same, ss_recipe, b)))
+        end
+    end
+
     @testset "LQ SubSolver: allocations" begin
         A = rand(3, 10)
         b = rand(3)

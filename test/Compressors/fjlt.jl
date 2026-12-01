@@ -31,34 +31,42 @@ Random.seed!(2131)
         @test fixed.sparsity == 0.2
         @test fixed.type == Float32
 
-        # Verify the Internal Constructor
-        let cardinality = Left(), comp_dim = 0, bs = 2, sparsity = 0.0, type = Float64
-            @test_throws ArgumentError(
-                "Field `compression_dim` must be positive."
-            ) FJLT(
-                cardinality, comp_dim, bs, sparsity, type
-            )
+        # Verify the Internal Constructor, which FJLT and FixedPatternFJLT share
+        for Technique in (FJLT, FixedPatternFJLT)
+            let cardinality = Left(), comp_dim = 0, bs = 2, sparsity = 0.0, type = Float64
+                @test_throws ArgumentError(
+                    "Field `compression_dim` must be positive."
+                ) Technique(
+                    cardinality, comp_dim, bs, sparsity, type
+                )
+            end
+
+            let cardinality = Left(), comp_dim = 1, bs = 0, sparsity = 0.0, type = Float64
+                @test_throws ArgumentError(
+                    "Field `block_size` must be positive."
+                ) Technique(
+                    cardinality, comp_dim, bs, sparsity, type
+                )
+            end
+
+            let cardinality = Left(), comp_dim = 1, bs = 2, sparsity = 1.1, type = Float64
+                @test_throws ArgumentError(
+                    "Field `sparsity` must be between 0 and 1."
+                ) Technique(cardinality, comp_dim, bs, sparsity, type)
+            end
+
+            let cardinality = Undef(), comp_dim = 1, bs = 2, sparsity = 0.1, type = Float64
+                @test_throws ArgumentError(
+                    "Cardinality must be of type `Left` or `Right`."
+                ) Technique(cardinality, comp_dim, bs, sparsity, type)
+            end
         end
 
-        let cardinality = Left(), comp_dim = 1, bs = 0, sparsity = 0.0, type = Float64
-            @test_throws ArgumentError(
-                "Field `block_size` must be positive."
-            ) FJLT(
-                cardinality, comp_dim, bs, sparsity, type
-            )
-        end
-
-        let cardinality = Left(), comp_dim = 1, bs = 2, sparsity = 1.1, type = Float64
-            @test_throws ArgumentError(
-                "Field `sparsity` must be between 0 and 1."
-            ) FJLT(cardinality, comp_dim, bs, sparsity, type)
-        end
-
-        let cardinality = Undef(), comp_dim = 1, bs = 2, sparsity = 0.1, type = Float64
-            @test_throws ArgumentError(
-                "Cardinality must be of type `Left` or `Right`."
-            ) FJLT(cardinality, comp_dim, bs, sparsity, type)
-        end
+        # The keyword constructor validates too
+        @test_throws ArgumentError FixedPatternFJLT(; compression_dim=0)
+        @test_throws ArgumentError FixedPatternFJLT(; block_size=0)
+        @test_throws ArgumentError FixedPatternFJLT(; sparsity=1.1)
+        @test_throws ArgumentError FixedPatternFJLT(; cardinality=Undef())
 
         # Verify external constructor and type 
         for Card in [Left, Right]

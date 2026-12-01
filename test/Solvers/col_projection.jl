@@ -279,6 +279,31 @@ end
     @test isapprox(x, x_true; rtol=1e-3)
 end
 
+# With Float64 A and Float32 b, update_vec follows compressed_mat (Float64), where it used to
+# share the element type of residual_vec (Float32)
+@testset "ColumnProjectionRecipe complete_solver with A and b of different precision" begin
+    Random.seed!(3)
+    A = rand(Float64, 40, 6)
+    x_true = rand(6)
+    b = Float32.(A * x_true)
+    x = zeros(Float64, 6)
+    # A Gaussian sketch keeps A * S well conditioned, which the Float32 rounding of b
+    # (making the system slightly inconsistent) would otherwise amplify
+    solver = ColumnProjection(
+        compressor=Gaussian(cardinality=Right(), compression_dim=3),
+        log=BasicLogger(max_it=2000, threshold=1e-5),
+    )
+
+    recipe = complete_solver(solver, x, A, b)
+    @test eltype(recipe.compressed_mat) == Float64
+    @test eltype(recipe.residual_vec) == Float32
+    @test eltype(recipe.update_vec) == eltype(recipe.compressed_mat)
+    @test nonconcrete_fields(recipe) == Symbol[]
+    rsolve!(recipe, x, A, b)
+    @test recipe.solution_vec === x
+    @test isapprox(x, x_true; rtol=1e-3)
+end
+
 end
 
 ###################################

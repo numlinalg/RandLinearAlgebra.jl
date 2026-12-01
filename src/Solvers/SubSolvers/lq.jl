@@ -72,6 +72,16 @@ function ldiv!(
     b::AbstractVector,
 )
     # this overwrites solver.A, as the LAPACK path does
-    ldiv!(x, qr!(solver.A)', b)
+    F = qr!(solver.A)'
+    if eltype(x) === eltype(solver.A)
+        # the minimum-norm solve requires `x` to start at zero
+        fill!(x, zero(eltype(x)))
+        ldiv!(x, F, b)
+    else
+        # the Q factor can only be applied to a vector of its own element type
+        x_work = zeros(eltype(solver.A), length(x))
+        ldiv!(x_work, F, b)
+        copyto!(x, x_work)
+    end
     return nothing
 end
