@@ -63,13 +63,6 @@ makedocs(
             "Test Mocks" => "developer/test_mocks.md",
             
         ],
-        "Development" => [
-            "Test Mocks" => [
-                "dev/test-mocks/overview.md",
-                "Mock 1: Compressors" => "dev/test-mocks/mock1_compressors.md",
-                "Mock 2: Approximators" => "dev/test-mocks/mock2_approximators.md",
-            ],
-        ],
         "References" => "references.md",
     ]
 )
