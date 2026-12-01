@@ -18,34 +18,55 @@ Random.seed!(2131)
         )
         @test fieldtypes(FJLT) == (Cardinality, Int64, Int64, Float64, Type{<:Number})
 
-        # Verify the Internal Constructor
-        let cardinality = Left(), comp_dim = 0, bs = 2, sparsity = 0.0, type = Float64
-            @test_throws ArgumentError(
-                "Field `compression_dim` must be positive."
-            ) FJLT(
-                cardinality, comp_dim, bs, sparsity, type
-            )
+        fixed = FixedPatternFJLT(
+            cardinality=Right(),
+            compression_dim=3,
+            block_size=4,
+            sparsity=0.2,
+            type=Float32,
+        )
+        @test fixed.cardinality == Right()
+        @test fixed.compression_dim == 3
+        @test fixed.block_size == 4
+        @test fixed.sparsity == 0.2
+        @test fixed.type == Float32
+
+        # Verify the Internal Constructor, which FJLT and FixedPatternFJLT share
+        for Technique in (FJLT, FixedPatternFJLT)
+            let cardinality = Left(), comp_dim = 0, bs = 2, sparsity = 0.0, type = Float64
+                @test_throws ArgumentError(
+                    "Field `compression_dim` must be positive."
+                ) Technique(
+                    cardinality, comp_dim, bs, sparsity, type
+                )
+            end
+
+            let cardinality = Left(), comp_dim = 1, bs = 0, sparsity = 0.0, type = Float64
+                @test_throws ArgumentError(
+                    "Field `block_size` must be positive."
+                ) Technique(
+                    cardinality, comp_dim, bs, sparsity, type
+                )
+            end
+
+            let cardinality = Left(), comp_dim = 1, bs = 2, sparsity = 1.1, type = Float64
+                @test_throws ArgumentError(
+                    "Field `sparsity` must be between 0 and 1."
+                ) Technique(cardinality, comp_dim, bs, sparsity, type)
+            end
+
+            let cardinality = Undef(), comp_dim = 1, bs = 2, sparsity = 0.1, type = Float64
+                @test_throws ArgumentError(
+                    "Cardinality must be of type `Left` or `Right`."
+                ) Technique(cardinality, comp_dim, bs, sparsity, type)
+            end
         end
 
-        let cardinality = Left(), comp_dim = 1, bs = 0, sparsity = 0.0, type = Float64
-            @test_throws ArgumentError(
-                "Field `block_size` must be positive."
-            ) FJLT(
-                cardinality, comp_dim, bs, sparsity, type
-            )
-        end
-
-        let cardinality = Left(), comp_dim = 1, bs = 2, sparsity = 1.1, type = Float64
-            @test_throws ArgumentError(
-                "Field `sparsity` must be between 0 and 1."
-            ) FJLT(cardinality, comp_dim, bs, sparsity, type)
-        end
-
-        let cardinality = Undef(), comp_dim = 1, bs = 2, sparsity = 0.1, type = Float64
-            @test_throws ArgumentError(
-                "Cardinality must be of type `Left` or `Right`."
-            ) FJLT(cardinality, comp_dim, bs, sparsity, type)
-        end
+        # The keyword constructor validates too
+        @test_throws ArgumentError FixedPatternFJLT(; compression_dim=0)
+        @test_throws ArgumentError FixedPatternFJLT(; block_size=0)
+        @test_throws ArgumentError FixedPatternFJLT(; sparsity=1.1)
+        @test_throws ArgumentError FixedPatternFJLT(; cardinality=Undef())
 
         # Verify external constructor and type 
         for Card in [Left, Right]
@@ -65,7 +86,7 @@ Random.seed!(2131)
         # test supertype
         @test supertype(FJLTRecipe) == CompressorRecipe
         @test fieldnames(FJLTRecipe) ==
-            (:cardinality, :n_rows, :n_cols, :sparsity, :scale, :op, :signs, :padding)
+            (:cardinality, :n_rows, :n_cols, :sparsity, :scale, :op, :signs, :padding, :fixed_pattern)
         @test fieldtypes(FJLTRecipe) == (
             Cardinality,
             Int64,
@@ -74,7 +95,8 @@ Random.seed!(2131)
             Float64,
             SparseMatrixCSC,
             BitVector,
-            AbstractMatrix
+            AbstractMatrix,
+            Bool,
         )
 
         # test the constructors
@@ -107,6 +129,7 @@ Random.seed!(2131)
             @test typeof(recipe.signs) == BitVector
             @test size(recipe.padding) == (padded_dim, block_size) 
             @test eltype(recipe.padding) == type
+            @test !recipe.fixed_pattern
         end
 
         # test the with sparsity of 0 and non power of 2 row 
@@ -140,6 +163,7 @@ Random.seed!(2131)
             @test typeof(recipe.signs) == BitVector
             @test size(recipe.padding) == (padded_dim, block_size) 
             @test eltype(recipe.padding) == type
+            @test !recipe.fixed_pattern
         end
 
         # test the with sparsity of 0 and non power of 2 row 
@@ -173,6 +197,7 @@ Random.seed!(2131)
             @test typeof(recipe.signs) == BitVector
             @test size(recipe.padding) == (block_size, padded_dim) 
             @test eltype(recipe.padding) == type
+            @test !recipe.fixed_pattern
         end
 
     end
@@ -307,6 +332,52 @@ Random.seed!(2131)
             @test compressor_recipe.sparsity == sp 
             @test compressor_recipe.op != oldmat
             @test compressor_recipe.signs != oldsigns
+        end
+
+        # Textbook FJLT resamples both the sparsity pattern and nonzero values.
+        let A = rand(16, 10),
+            recipe = complete_compressor(
+                FJLT(;
+                    cardinality=Left(),
+                    compression_dim=4,
+                    sparsity=0.5,
+                    type=Float64,
+                ),
+                A,
+            )
+
+            old_op = recipe.op
+            old_colptr = copy(recipe.op.colptr)
+            old_rowval = copy(recipe.op.rowval)
+            update_compressor!(recipe)
+            @test recipe.op !== old_op
+            @test recipe.op.colptr != old_colptr || recipe.op.rowval != old_rowval
+        end
+
+        # FixedPatternFJLT preserves sparse locations and updates without allocating.
+        let A = rand(16, 10),
+            recipe = complete_compressor(
+                FixedPatternFJLT(;
+                    cardinality=Left(),
+                    compression_dim=4,
+                    sparsity=0.5,
+                    type=Float64,
+                ),
+                A,
+            )
+
+            update_compressor!(recipe)
+            old_op = recipe.op
+            old_colptr = copy(recipe.op.colptr)
+            old_rowval = copy(recipe.op.rowval)
+            old_values = copy(nonzeros(recipe.op))
+            allocs = @allocated update_compressor!(recipe)
+            @test recipe.fixed_pattern
+            @test allocs == 0
+            @test recipe.op === old_op
+            @test recipe.op.colptr == old_colptr
+            @test recipe.op.rowval == old_rowval
+            @test nonzeros(recipe.op) != old_values
         end
 
     end
@@ -558,6 +629,122 @@ Random.seed!(2131)
 
     end
 
+    # FixedPatternFJLT returns an FJLTRecipe, so it shares the mul! methods with FJLT and
+    # only update_compressor! differs. Check both cardinalities after an update, so that
+    # mul! uses the resampled values in the preserved pattern.
+    @testset "FixedPatternFJLT: Update and Multiplication" begin
+        n, n_other, comp_dim, block_size = 10, 7, 4, 3
+        pad_dim = 16
+        H = hadamard(pad_dim)
+
+        # Right cardinality: pattern preserved and allocation-free updates
+        let A = rand(n_other, n),
+            S = complete_compressor(
+                FixedPatternFJLT(;
+                    cardinality=Right(),
+                    compression_dim=comp_dim,
+                    block_size=block_size,
+                    sparsity=0.5,
+                ),
+                A,
+            )
+
+            @test S.fixed_pattern
+            update_compressor!(S)
+            old_op = S.op
+            old_colptr = copy(S.op.colptr)
+            old_rowval = copy(S.op.rowval)
+            old_values = copy(nonzeros(S.op))
+            old_signs = copy(S.signs)
+            @test (@allocated update_compressor!(S)) == 0
+            @test S.op === old_op
+            @test S.op.colptr == old_colptr
+            @test S.op.rowval == old_rowval
+            @test nonzeros(S.op) != old_values
+            @test S.signs != old_signs
+
+            # A * S through mul!
+            AS = rand(n_other, comp_dim)
+            ASc = copy(AS)
+            mul!(AS, A, S, 2.0, 1.0)
+            pad_mat = zeros(n_other, pad_dim)
+            pad_mat[:, 1:n] = A
+            ref = pad_mat * Diagonal(ifelse.(S.signs, 1, -1)) * H * S.op * S.scale
+            @test AS ≈ ASc + 2 * ref
+        end
+
+        # Left cardinality: S * A through mul! after an update
+        let A = rand(n, n_other),
+            S = complete_compressor(
+                FixedPatternFJLT(;
+                    cardinality=Left(),
+                    compression_dim=comp_dim,
+                    block_size=block_size,
+                    sparsity=0.5,
+                ),
+                A,
+            )
+
+            update_compressor!(S)
+            SA = rand(comp_dim, n_other)
+            SAc = copy(SA)
+            mul!(SA, S, A, 2.0, 1.0)
+            pad_mat = zeros(pad_dim, n_other)
+            pad_mat[1:n, :] = A
+            ref = S.op * (H * (ifelse.(S.signs, 1, -1) .* pad_mat)) * S.scale
+            @test SA ≈ SAc + 2 * ref
+        end
+    end
+
+end
+
+@testset "FJLT: Recipe Concreteness" begin
+    Random.seed!(21)
+    A = rand(40, 10)
+    for card in CARDINALITIES
+        S = complete_compressor(FJLT(compression_dim=5, cardinality=card), A)
+        @test nonconcrete_fields(S) == Symbol[]
+    end
+end
+
+@testset "FJLT: Allocations" begin
+    Random.seed!(5)
+    A = rand(200, 100)
+
+    S = complete_compressor(FJLT(compression_dim=10, block_size=16, cardinality=Left()), A)
+    C = zeros(size(S, 1), size(A, 2))
+    @test_no_allocations mul!(C, S, A, 1.0, 0.0)
+
+    S = complete_compressor(FJLT(compression_dim=10, block_size=16, cardinality=Right()), A)
+    C = zeros(size(A, 1), size(S, 2))
+    @test_no_allocations mul!(C, A, S, 1.0, 0.0)
+end
+
+@testset "FixedPatternFJLT: Recipe Concreteness" begin
+    Random.seed!(21)
+    A = rand(40, 10)
+    for card in CARDINALITIES
+        S = complete_compressor(FixedPatternFJLT(compression_dim=5, cardinality=card), A)
+        @test nonconcrete_fields(S) == Symbol[]
+    end
+end
+
+@testset "FixedPatternFJLT: Allocations" begin
+    Random.seed!(5)
+    A = rand(200, 100)
+
+    S = complete_compressor(FixedPatternFJLT(compression_dim=10, block_size=16, cardinality=Left()), A)
+    C = zeros(size(S, 1), size(A, 2))
+    @test_no_allocations mul!(C, S, A, 1.0, 0.0)
+
+    S = complete_compressor(FixedPatternFJLT(compression_dim=10, block_size=16, cardinality=Right()), A)
+    C = zeros(size(A, 1), size(S, 2))
+    @test_no_allocations mul!(C, A, S, 1.0, 0.0)
+
+    for card in CARDINALITIES
+        S = complete_compressor(FixedPatternFJLT(compression_dim=10, block_size=16, cardinality=card), A)
+        @test_no_allocations update_compressor!(S)
+    end
 end
 
 end
