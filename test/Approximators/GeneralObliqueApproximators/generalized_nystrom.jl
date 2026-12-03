@@ -85,12 +85,12 @@ function rapproximate!(approx::GeneralizedNystromRecipe{TestCoreRecipe}, A::Abst
     approx.Column .= A[:, approx.col_idx]
     approx.Row .= A[approx.row_idx, :]
     # update the core matrix
-    update_core!(approx.U, approx, A)
+    update_core!(approx.core, approx, A)
     return
 end
 
-@testset "CUR" begin
-    @testset "CUR" begin
+@testset "Generalized Nystrom" begin
+    @testset "Generalized Nystrom" begin
         @test GeneralizedNystrom <: Approximator
         # the CUR alias is a GeneralizedNystrom specialized to two selectors
         @test CUR == GeneralizedNystrom{<:Selector,<:Selector}
@@ -195,7 +195,7 @@ end
 
     end
 
-    @testset "CURRecipe" begin
+    @testset "Generalized Nystrom Recipe" begin
         @test GeneralizedNystromRecipe <: ApproximatorRecipe
 
         # test the fieldnames and types
@@ -209,7 +209,7 @@ end
             :row_idx,
             :col_idx,
             :Column,
-            :U,
+            :core,
             :Row,
             :buffer_row,
             :buffer_core
@@ -231,7 +231,7 @@ end
         )
     end 
 
-    @testset "CUR: Complete Approximator" begin
+    @testset "Generalized Nystrom: Complete Approximator" begin
         # test the basic functionality of the complete function
         let n_rows = 4,
             n_cols = 5,
@@ -271,8 +271,8 @@ end
             @test size(recipe.Column) == (n_rows, rank)
             @test typeof(recipe.Row) == typeof(A)
             @test size(recipe.Row) == (rank + oversample, n_cols)
-            @test typeof(recipe.U) == TestCoreRecipe
-            @test size(recipe.U) == (2, 2)
+            @test typeof(recipe.core) == TestCoreRecipe
+            @test size(recipe.core) == (2, 2)
             # test that the buffer matrices are the correct size and type
             @test typeof(recipe.buffer_row) == typeof(A)
             @test size(recipe.buffer_row) == (rank + oversample, block_size)
@@ -318,8 +318,8 @@ end
             @test size(recipe.Column) == (n_rows, rank)
             @test typeof(recipe.Row) == typeof(A)
             @test size(recipe.Row) == (rank + oversample, n_cols)
-            @test typeof(recipe.U) == TestCoreRecipe
-            @test size(recipe.U) == (2, 2)
+            @test typeof(recipe.core) == TestCoreRecipe
+            @test size(recipe.core) == (2, 2)
             # test that the buffer matrices are the correct size and type
             @test typeof(recipe.buffer_row) == typeof(A)
             @test size(recipe.buffer_row) == (rank + oversample, block_size)
@@ -400,7 +400,7 @@ end
 
     end
 
-    @testset "CUR: mul!" begin
+    @testset "Generalized Nystrom: mul!" begin
         # begin with left multiplication with a matrix and vector and default 
         # default block size
         let n_rows = 10,
@@ -433,20 +433,20 @@ end
 
             # test left mat multiplication
             mul!(C, recipe, B, alpha, beta)
-            @test norm(C - (Ctest * beta + alpha * recipe.Column * recipe.U * recipe.Row * B)) < 1e-10
+            @test norm(C - (Ctest * beta + alpha * recipe.Column * recipe.core * recipe.Row * B)) < 1e-10
             # reset the C for later test
             C = deepcopy(Ctest)
             #test left vec multiplication
             mul!(y, recipe, x, alpha, beta)
-            @test norm(y - (ytest * beta + alpha * recipe.Column * recipe.U * recipe.Row * x)) < 1e-10
+            @test norm(y - (ytest * beta + alpha * recipe.Column * recipe.core * recipe.Row * x)) < 1e-10
             # reset the y for later test
             y = deepcopy(ytest)
             # now test with the adjoint of the recipe
             mul!(B, recipe', C, alpha, beta)
-            @test norm(B - (Btest * beta + alpha * recipe.Row' * (recipe.U' * (recipe.Column' * C)))) < 1e-10
+            @test norm(B - (Btest * beta + alpha * recipe.Row' * (recipe.core' * (recipe.Column' * C)))) < 1e-10
             # now test for the vector case
             mul!(x, recipe', y, alpha, beta)
-            @test norm(x - (xtest * beta + alpha * recipe.Row' * (recipe.U' * (recipe.Column' * y)))) < 1e-10
+            @test norm(x - (xtest * beta + alpha * recipe.Row' * (recipe.core' * (recipe.Column' * y)))) < 1e-10
         end
             
 
@@ -482,20 +482,20 @@ end
 
             # test left mat multiplication
             mul!(C, recipe, B, alpha, beta)
-            @test norm(C - (Ctest * beta + alpha * recipe.Column * recipe.U * recipe.Row * B)) < 1e-10
+            @test norm(C - (Ctest * beta + alpha * recipe.Column * recipe.core * recipe.Row * B)) < 1e-10
             # reset the C for later test
             C = deepcopy(Ctest)
             #test left vec multiplication
             mul!(y, recipe, x, alpha, beta)
-            @test norm(y - (ytest * beta + alpha * recipe.Column * recipe.U * recipe.Row * x)) < 1e-10
+            @test norm(y - (ytest * beta + alpha * recipe.Column * recipe.core * recipe.Row * x)) < 1e-10
             # reset the y for later test
             y = deepcopy(ytest)
             # now test with the adjoint of the recipe
             mul!(B, recipe', C, alpha, beta)
-            @test norm(B - (Btest * beta + alpha * recipe.Row' * (recipe.U' * (recipe.Column' * C)))) < 1e-10
+            @test norm(B - (Btest * beta + alpha * recipe.Row' * (recipe.core' * (recipe.Column' * C)))) < 1e-10
             # now test for the vector case
             mul!(x, recipe', y, alpha, beta)
-            @test norm(x - (xtest * beta + alpha * recipe.Row' * (recipe.U' * (recipe.Column' * y)))) < 1e-10
+            @test norm(x - (xtest * beta + alpha * recipe.Row' * (recipe.core' * (recipe.Column' * y)))) < 1e-10
         end
 
         # begin with right multiplication with a matrix and vector and default 
@@ -530,20 +530,20 @@ end
 
             # test left mat multiplication
             mul!(C, B, recipe, alpha, beta)
-            @test norm(C - (Ctest * beta + alpha * B * recipe.Column * recipe.U * recipe.Row)) < 1e-10
+            @test norm(C - (Ctest * beta + alpha * B * recipe.Column * recipe.core * recipe.Row)) < 1e-10
             # reset the C for later test
             C = deepcopy(Ctest)
             #test left vec multiplication
             mul!(x', y', recipe, alpha, beta)
-            @test norm(x' - (xtest' * beta + alpha * (y' * (recipe.Column * recipe.U) * recipe.Row))) < 1e-10
+            @test norm(x' - (xtest' * beta + alpha * (y' * (recipe.Column * recipe.core) * recipe.Row))) < 1e-10
             # reset the y for later test
             y = deepcopy(ytest)
             # now test with the adjoint of the recipe
             mul!(B, C, recipe', alpha, beta)
-            @test norm(B - (Btest * beta + alpha * C * recipe.Row' * (recipe.U' * (recipe.Column')))) < 1e-10
+            @test norm(B - (Btest * beta + alpha * C * recipe.Row' * (recipe.core' * (recipe.Column')))) < 1e-10
             # now test for the vector case
             mul!(y', x', recipe', alpha, beta)
-            @test norm(y' - (ytest' * beta + alpha * x' * recipe.Row' * (recipe.U' * (recipe.Column')))) < 1e-10
+            @test norm(y' - (ytest' * beta + alpha * x' * recipe.Row' * (recipe.core' * (recipe.Column')))) < 1e-10
         end
 
         # begin with right multiplication with a matrix and vector and default 
@@ -578,20 +578,20 @@ end
 
             # test left mat multiplication
             mul!(C, B, recipe, alpha, beta)
-            @test norm(C - (Ctest * beta + alpha * B * recipe.Column * recipe.U * recipe.Row)) < 1e-10
+            @test norm(C - (Ctest * beta + alpha * B * recipe.Column * recipe.core * recipe.Row)) < 1e-10
             # reset the C for later test
             C = deepcopy(Ctest)
             #test left vec multiplication
             mul!(x', y', recipe, alpha, beta)
-            @test norm(x' - (xtest' * beta + alpha * (y' * (recipe.Column * recipe.U) * recipe.Row))) < 1e-10
+            @test norm(x' - (xtest' * beta + alpha * (y' * (recipe.Column * recipe.core) * recipe.Row))) < 1e-10
             # reset the y for later test
             y = deepcopy(ytest)
             # now test with the adjoint of the recipe
             mul!(B, C, recipe', alpha, beta)
-            @test norm(B - (Btest * beta + alpha * C * recipe.Row' * (recipe.U' * (recipe.Column')))) < 1e-10
+            @test norm(B - (Btest * beta + alpha * C * recipe.Row' * (recipe.core' * (recipe.Column')))) < 1e-10
             # now test for the vector case
             mul!(y', x', recipe', alpha, beta)
-            @test norm(y' - (ytest' * beta + alpha * x' * recipe.Row' * (recipe.U' * (recipe.Column')))) < 1e-10
+            @test norm(y' - (ytest' * beta + alpha * x' * recipe.Row' * (recipe.core' * (recipe.Column')))) < 1e-10
         end
 
     end

@@ -45,16 +45,16 @@ end
     )
 
     # test the size functions 
-    @test size(gn.U) == (1, 2)
-    @test size(gn.U') == (2, 1)
-    @test size(gn.U, 1) == 1 
-    @test size(gn.U', 1) == 2
-    @test size(gn.U, 2) == 2 
-    @test size(gn.U', 2) == 1
-    @test_throws DomainError size(gn.U, 3)
-    @test_throws DomainError size(gn.U', 3)
-    @test_throws DomainError size(gn.U, 0)
-    @test_throws DomainError size(gn.U', 0)
+    @test size(gn.core) == (1, 2)
+    @test size(gn.core') == (2, 1)
+    @test size(gn.core, 1) == 1 
+    @test size(gn.core', 1) == 2
+    @test size(gn.core, 2) == 2 
+    @test size(gn.core', 2) == 1
+    @test_throws DomainError size(gn.core, 3)
+    @test_throws DomainError size(gn.core', 3)
+    @test_throws DomainError size(gn.core, 0)
+    @test_throws DomainError size(gn.core', 0)
 end
 
 # check that the adjoint functions work correctly
@@ -87,7 +87,7 @@ end
 
 
     A = ones(2, 2)
-    @test_throws ArgumentError update_core!(gn.U, gn, A)
+    @test_throws ArgumentError update_core!(gn.core, gn, A)
 end
 
 @testset "GeneralizedNystromCore Multiplication Errors" begin 

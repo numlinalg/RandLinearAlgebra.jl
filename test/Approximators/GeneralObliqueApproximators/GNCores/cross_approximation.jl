@@ -110,13 +110,18 @@ end
             # test the complete core function
             recipe = complete_core(core, approx, A)
             approx_recipe = complete_approximator(approx, A)
-            # change indices selected to be first n
+            # change indices selected to be first n and gather the selected columns so the
+            # core input is well-defined
             approx_recipe.col_idx = 1:approx_recipe.n_col_vecs
             approx_recipe.row_idx = 1:approx_recipe.n_row_vecs
-            # update the core recipe
+            copyto!(approx_recipe.Column, A[:, approx_recipe.col_idx])
+            # update the standalone core recipe
             update_core!(recipe, approx_recipe, A)
             # check that a QR decomposition is stored of with correct sizes
             @test size(recipe) == (rank, rank + oversample)
+            # update_core! should also work on the core built by complete_approximator
+            update_core!(approx_recipe.core, approx_recipe, A)
+            @test size(approx_recipe.core) == (rank, rank + oversample)
         end
 
         # test with matrix
@@ -126,21 +131,26 @@ end
             oversample = 1,
             A = rand(n_rows, rank) * rand(rank, n_cols)
             approx = CUR(
-                rank = rank, 
-                oversample = oversample, 
+                rank = rank,
+                oversample = oversample,
                 column_operator = TestSelector()
-            ) 
+            )
             core = CrossApproximation()
             # test the complete core function
             recipe = complete_core(core, approx, A)
             approx_recipe = complete_approximator(approx, A)
-            # change indices selected to be first n
+            # change indices selected to be first n and gather the selected columns so the
+            # core input is well-defined
             approx_recipe.col_idx = 1:approx_recipe.n_col_vecs
             approx_recipe.row_idx = 1:approx_recipe.n_row_vecs
-            # update the core recipe
+            copyto!(approx_recipe.Column, A[:, approx_recipe.col_idx])
+            # update the standalone core recipe
             update_core!(recipe, approx_recipe, A)
             # check that a QR decomposition is stored of with correct sizes
             @test size(recipe) == (rank, rank + oversample)
+            # update_core! should also work on the core built by complete_approximator
+            update_core!(approx_recipe.core, approx_recipe, A)
+            @test size(approx_recipe.core) == (rank, rank + oversample)
         end
 
     end
@@ -169,8 +179,8 @@ end
             @test approx_recipe.row_idx == 1:row_idx
             @test approx_recipe.Column == A[:, 1:col_idx]
             @test approx_recipe.Row == A[1:row_idx, :]
-            @test typeof(approx_recipe.U) == CrossApproximationRecipe
-            @test size(approx_recipe.U) == (col_idx, row_idx)
+            @test typeof(approx_recipe.core) == CrossApproximationRecipe
+            @test size(approx_recipe.core) == (col_idx, row_idx)
         end
 
         # test with sparse matrix
@@ -196,8 +206,8 @@ end
             @test approx_recipe.row_idx == 1:row_idx
             @test approx_recipe.Column == A[:, 1:col_idx]
             @test approx_recipe.Row == A[1:row_idx, :]
-            @test typeof(approx_recipe.U) == CrossApproximationRecipe
-            @test size(approx_recipe.U) == (col_idx, row_idx)
+            @test typeof(approx_recipe.core) == CrossApproximationRecipe
+            @test size(approx_recipe.core) == (col_idx, row_idx)
         end
 
     end
@@ -226,19 +236,19 @@ end
             rapproximate!(recipe, A) 
             # test for matrices
             Btest = deepcopy(B)
-            mul!(B, recipe.U, C, alpha, beta)
+            mul!(B, recipe.core, C, alpha, beta)
             @test norm(B - ( beta * Btest + alpha * pinv(A[1:3, 1:2]) * C)) < 1e-10
             # test for vectors
             xtest = deepcopy(x)
-            mul!(x, recipe.U, y, alpha, beta)
+            mul!(x, recipe.core, y, alpha, beta)
             @test norm(x - ( beta * xtest + alpha * pinv(A[1:3, 1:2]) * y)) < 1e-10
             # test for adjoints from the left
             Ctest = deepcopy(C)
-            mul!(C, recipe.U', B, alpha, beta)
+            mul!(C, recipe.core', B, alpha, beta)
             @test norm(C - ( beta * Ctest + alpha * pinv(A[1:3, 1:2])' * B)) < 1e-10
             #test for adjoint with vector
             ytest = deepcopy(y)
-            mul!(y, recipe.U', x, alpha, beta)
+            mul!(y, recipe.core', x, alpha, beta)
             @test norm(y - ( beta * ytest + alpha * pinv(A[1:3, 1:2])' * x)) < 1e-10
         end
 
@@ -267,19 +277,19 @@ end
             rapproximate!(recipe, A) 
             # test for matrices
             Dtest = deepcopy(D)
-            mul!(D, B, recipe.U, alpha, beta)
+            mul!(D, B, recipe.core, alpha, beta)
             @test norm(D - ( beta * Dtest + alpha * B * pinv(A[1:3, 1:2]))) < 1e-10
             # test for vectors
             xtest = deepcopy(x)
-            mul!(x', y', recipe.U, alpha, beta)
+            mul!(x', y', recipe.core, alpha, beta)
             @test norm(x' - ( beta * xtest' + alpha * y' * pinv(A[1:3, 1:2]))) < 1e-10
             # test for adjoints from the left
             Etest = deepcopy(E)
-            mul!(E, C, recipe.U', alpha, beta)
+            mul!(E, C, recipe.core', alpha, beta)
             @test norm(E - ( beta * Etest + alpha *  C * pinv(A[1:3, 1:2])')) < 1e-10
             #test for adjoint with vector
             ytest = deepcopy(y)
-            mul!(y', x', recipe.U', alpha, beta)
+            mul!(y', x', recipe.core', alpha, beta)
             @test norm(y' - ( beta * ytest' + alpha * x' * pinv(A[1:3, 1:2])')) < 1e-10
         end
 
@@ -307,19 +317,19 @@ end
             rapproximate!(recipe, A) 
             # test for matrices
             Btest = deepcopy(B)
-            mul!(B, recipe.U, C, alpha, beta)
+            mul!(B, recipe.core, C, alpha, beta)
             @test norm(B - ( beta * Btest + alpha * pinv(Array(A[1:3, 1:2])) * C)) < 1e-10
             # test for vectors
             xtest = deepcopy(x)
-            mul!(x, recipe.U, y, alpha, beta)
+            mul!(x, recipe.core, y, alpha, beta)
             @test norm(x - ( beta * xtest + alpha * pinv(Array(A[1:3, 1:2])) * y)) < 1e-10
             # test for adjoints from the left
             Ctest = deepcopy(C)
-            mul!(C, recipe.U', B, alpha, beta)
+            mul!(C, recipe.core', B, alpha, beta)
             @test norm(C - ( beta * Ctest + alpha * pinv(Array(A[1:3, 1:2]))' * B)) < 1e-10
             #test for adjoint with vector
             ytest = deepcopy(y)
-            mul!(y, recipe.U', x, alpha, beta)
+            mul!(y, recipe.core', x, alpha, beta)
             @test norm(y - ( beta * ytest + alpha * pinv(Array(A[1:3, 1:2]))' * x)) < 1e-10
         end
 
@@ -348,19 +358,19 @@ end
             rapproximate!(recipe, A) 
             # test for matrices
             Dtest = deepcopy(D)
-            mul!(D, B, recipe.U, alpha, beta)
+            mul!(D, B, recipe.core, alpha, beta)
             @test norm(D - ( beta * Dtest + alpha * B * pinv(Array(A[1:3, 1:2])))) < 1e-10
             # test for vectors
             xtest = deepcopy(x)
-            mul!(x', y', recipe.U, alpha, beta)
+            mul!(x', y', recipe.core, alpha, beta)
             @test norm(x' - ( beta * xtest' + alpha * y' * pinv(Array(A[1:3, 1:2])))) < 1e-10
             # test for adjoints from the left
             Etest = deepcopy(E)
-            mul!(E, C, recipe.U', alpha, beta)
+            mul!(E, C, recipe.core', alpha, beta)
             @test norm(E - ( beta * Etest + alpha *  C * pinv(Array(A[1:3, 1:2]))')) < 1e-10
             #test for adjoint with vector
             ytest = deepcopy(y)
-            mul!(y', x', recipe.U', alpha, beta)
+            mul!(y', x', recipe.core', alpha, beta)
             @test norm(y' - ( beta * ytest' + alpha * x' * pinv(Array(A[1:3, 1:2]))')) < 1e-10
         end
 
