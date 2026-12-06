@@ -376,6 +376,57 @@ end
 
     end
 
+    # Exercise the blocked loops in the left and right multiplications: with a small
+    # `block_size` the core buffer is narrower than the inputs, so inputs wider (left) or
+    # taller (right) than the buffer drive the per-block `for` loop and the final partial
+    # block in addition to the first block.
+    @testset "CrossApproximation: mul! block sizes" begin
+        let n_rows = 10,
+            n_cols = 10,
+            rank = 2,
+            oversample = 1,
+            A = rand(n_rows, rank) * rand(rank, n_cols),
+            alpha = 0.2,
+            beta = 1.0,
+            core_pinv = pinv(A[1:(rank + oversample), 1:rank])
+
+            for block_size in (2, 3)
+                approx = CUR(
+                    rank = rank,
+                    oversample = oversample,
+                    column_operator = TestSelector(),
+                    core = CrossApproximation(),
+                    block_size = block_size,
+                )
+                recipe = complete_approximator(approx, A)
+                rapproximate!(recipe, A)
+                # confirm the buffer (hence the block size of the loop) is the small value
+                @test size(recipe.core.buffer, 2) == block_size
+
+                # left multiply: process columns of the input in blocks. Widths of
+                # `block_size + 1` (remainder only), `2 * block_size` (full loop, no
+                # remainder), and `2 * block_size + 1` (loop and remainder).
+                for width in (block_size + 1, 2 * block_size, 2 * block_size + 1)
+                    B = rand(rank + oversample, width)
+                    C = rand(rank, width)
+                    Ctest = deepcopy(C)
+                    mul!(C, recipe.core, B, alpha, beta)
+                    @test norm(C - (beta * Ctest + alpha * core_pinv * B)) < 1e-10
+                end
+
+                # right multiply: process rows of the input in blocks, over the same set of
+                # sizes.
+                for height in (block_size + 1, 2 * block_size, 2 * block_size + 1)
+                    B = rand(height, rank)
+                    D = rand(height, rank + oversample)
+                    Dtest = deepcopy(D)
+                    mul!(D, B, recipe.core, alpha, beta)
+                    @test norm(D - (beta * Dtest + alpha * B * core_pinv)) < 1e-10
+                end
+            end
+        end
+    end
+
     # The two rapproximate! paths: dependent selection for two selectors (CUR), and
     # independent selection/compression for every other operator combination.
     @testset "CrossApproximation: rapproximate dispatch" begin
