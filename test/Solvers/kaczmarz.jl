@@ -254,7 +254,7 @@ end
             Float64, 
             AbstractArray, 
             AbstractVector, 
-            Vector{T} where T<:Number, 
+            AbstractVector, 
             Vector{T} where T<:Number,
             SubArray, 
             SubArray,
@@ -357,7 +357,8 @@ end
                 Main.KaczmarzTest.KTestCompressorRecipe, 
                 Main.KaczmarzTest.KTestLogRecipe, 
                 Main.KaczmarzTest.KTestErrorRecipe, 
-                Main.KaczmarzTest.KTestSubSolverRecipe
+                Main.KaczmarzTest.KTestSubSolverRecipe,
+                Vector{Float64}
             }
             @test typeof(solver_rec.compressor) == KTestCompressorRecipe
             @test typeof(solver_rec.log) == KTestLogRecipe
@@ -423,7 +424,8 @@ end
                 SamplingRecipe{Left}, 
                 Main.KaczmarzTest.KTestLogRecipe, 
                 Main.KaczmarzTest.KTestErrorRecipe, 
-                Main.KaczmarzTest.KTestSubSolverRecipe
+                Main.KaczmarzTest.KTestSubSolverRecipe,
+                Vector{Float64}
             }
             @test typeof(solver_rec.compressor) == SamplingRecipe{Left} 
             @test typeof(solver_rec.log) == KTestLogRecipe
@@ -495,7 +497,8 @@ end
                 SamplingRecipe{Left}, 
                 Main.KaczmarzTest.KTestLogRecipe, 
                 Main.KaczmarzTest.KTestErrorRecipe, 
-                Main.KaczmarzTest.KTestSubSolverRecipe
+                Main.KaczmarzTest.KTestSubSolverRecipe,
+                Vector{Float64}
             }
             @test typeof(solver_rec.compressor) == SamplingRecipe{Left} 
             @test typeof(solver_rec.log) == KTestLogRecipe
@@ -723,7 +726,7 @@ end
         
             solver_rec = complete_solver(solver, x, A, b)
             
-            @test_throws DimensionMismatch rsolve!(solver_rec, x, A, b)
+            @test_throws DimensionMismatch rsolve!(solver_rec, A, b)
         end
 
         # b wrong dimension
@@ -753,7 +756,7 @@ end
         
             solver_rec = complete_solver(solver, x, A, b)
             
-            @test_throws DimensionMismatch rsolve!(solver_rec, x, A, b)
+            @test_throws DimensionMismatch rsolve!(solver_rec, A, b)
         end
 
         # test when the block size is one maxit stop
@@ -783,7 +786,7 @@ end
             
                 solver_rec = complete_solver(solver, x, A, b)
                 
-                result = rsolve!(solver_rec, x, A, b)
+                result = rsolve!(solver_rec, A, b)
                 # test that the error decreases
                 @test norm(x_st - xsol) > norm(x - xsol)
             end
@@ -814,7 +817,7 @@ end
             
                 solver_rec = complete_solver(solver, x, A, b)
                 
-                result = rsolve!(solver_rec, x, A, b)
+                result = rsolve!(solver_rec, A, b)
                 #test that the error decreases
                 @test norm(x_st - xsol) > norm(x - xsol)
             end
@@ -846,7 +849,7 @@ end
             
                 solver_rec = complete_solver(solver, x, A, b)
                 
-                result = rsolve!(solver_rec, x, A, b)
+                result = rsolve!(solver_rec, A, b)
                 # test that the error decreases
                 @test norm(x_st - xsol) > norm(x - xsol)
                 # test that the solver actually converged
@@ -880,7 +883,7 @@ end
             
                 solver_rec = complete_solver(solver, x, A, b)
                 
-                result = rsolve!(solver_rec, x, A, b)
+                result = rsolve!(solver_rec, A, b)
                 #test that the error decreases
                 @test norm(x_st - xsol) > norm(x - xsol)
                 # test that the solver actually converged
@@ -889,6 +892,86 @@ end
 
         end
     
+    end
+
+    @testset "Kaczmarz: rsolve! solution vector aliasing" begin
+        # The three argument rsolve! updates the `x` given to complete_solver in place,
+        # so `solution_vec` must alias that vector and not a copy of it.
+        let A = A,
+            xsol = xsol,
+            b = b,
+            comp_dim = 1,
+            n_cols = size(A, 2),
+            x = zeros(n_cols)
+
+            solver = Kaczmarz(
+                compressor = KTestCompressor(Left(), comp_dim),
+                log = KTestLog(10, 0.0),
+                error = KTestError(),
+                sub_solver = KTestSubSolver(),
+                alpha = 1.0
+            )
+
+            solver_rec = complete_solver(solver, x, A, b)
+            @test solver_rec.solution_vec === x
+
+            x_st = deepcopy(x)
+            rsolve!(solver_rec, A, b)
+            @test norm(x_st - xsol) > norm(x - xsol)
+        end
+
+        # An `x` that is not a `Vector` must also be updated in place
+        let A = A,
+            xsol = xsol,
+            b = b,
+            comp_dim = 1,
+            n_cols = size(A, 2),
+            x_buffer = zeros(n_cols + 2),
+            x = view(x_buffer, 1:n_cols)
+
+            solver = Kaczmarz(
+                compressor = KTestCompressor(Left(), comp_dim),
+                log = KTestLog(10, 0.0),
+                error = KTestError(),
+                sub_solver = KTestSubSolver(),
+                alpha = 1.0
+            )
+
+            solver_rec = complete_solver(solver, x, A, b)
+            @test solver_rec.solution_vec === x
+
+            rsolve!(solver_rec, A, b)
+            @test norm(x - xsol) < norm(xsol)
+            # the entries outside of the view are untouched
+            @test x_buffer[(n_cols + 1):end] == zeros(2)
+        end
+
+        # The four argument rsolve! points solution_vec at the supplied `x`
+        let A = A,
+            xsol = xsol,
+            b = b,
+            comp_dim = 1,
+            n_cols = size(A, 2),
+            x = zeros(n_cols),
+            x_new = zeros(n_cols)
+
+            solver = Kaczmarz(
+                compressor = KTestCompressor(Left(), comp_dim),
+                log = KTestLog(10, 0.0),
+                error = KTestError(),
+                sub_solver = KTestSubSolver(),
+                alpha = 1.0
+            )
+
+            solver_rec = complete_solver(solver, x, A, b)
+
+            rsolve!(solver_rec, x_new, A, b)
+            @test solver_rec.solution_vec === x_new
+            # the original `x` is left alone and the new one holds the solution
+            @test x == zeros(n_cols)
+            @test norm(x_new - xsol) < norm(xsol)
+        end
+
     end
 
 end

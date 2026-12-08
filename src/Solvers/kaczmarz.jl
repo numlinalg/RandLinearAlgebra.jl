@@ -110,7 +110,8 @@ end
         C<:CompressorRecipe, 
         L<:LoggerRecipe,
         E<:SolverErrorRecipe, 
-        B<:SubSolverRecipe
+        B<:SubSolverRecipe,
+        S<:AbstractVector
     } <: SolverRecipe
 
 A mutable structure containing all information relevant to the Kaczmarz solver. It is
@@ -131,8 +132,9 @@ A mutable structure containing all information relevant to the Kaczmarz solver. 
     Will be set to be the largest possible block size.
 - `compressed_vec::AbstractVector`, a vector container for storing the compressed constant
     vector. Will be set to be the largest possible block size.
-- `solution_vec::AbstractVector`, a vector container for storing the solution to the linear
-    system.
+- `solution_vec::AbstractVector`, the vector container holding the current iterate of the
+    solver. It is aliased to the `x` supplied to `complete_solver`, so the updates
+    performed by `rsolve!` are visible in that vector.
 - `update_vec::AbstractVector`, a vector container for storing the update to the linear 
     system.
 - `mat_view::SubArray`, a container for storing a view of compressed matrix container. 
@@ -149,7 +151,8 @@ mutable struct KaczmarzRecipe{
     C<:CompressorRecipe, 
     L<:LoggerRecipe,
     E<:SolverErrorRecipe, 
-    B<:SubSolverRecipe
+    B<:SubSolverRecipe,
+    S<:AbstractVector
 } <: SolverRecipe
     compressor::C
     log::L
@@ -158,7 +161,7 @@ mutable struct KaczmarzRecipe{
     alpha::Float64
     compressed_mat::M
     compressed_vec::V
-    solution_vec::Vector{T}
+    solution_vec::S
     update_vec::Vector{T}
     mat_view::MV
     vec_view::VV
@@ -229,7 +232,8 @@ function complete_solver(
         typeof(compressor),
         typeof(logger),
         typeof(error),
-        typeof(sub_solver)
+        typeof(sub_solver),
+        typeof(solution_vec)
     }(
         compressor, 
         logger, 
@@ -310,19 +314,39 @@ function kaczmarz_update_block!(solver::KaczmarzRecipe)
     return nothing
 end
 
-function rsolve!(
-    solver::KaczmarzRecipe, 
-    x::AbstractVector, 
-    A::AbstractMatrix, 
-    b::AbstractVector
-)
+"""
+    rsolve!(solver::KaczmarzRecipe, A::AbstractMatrix, b::AbstractVector)
+
+A function that solves the linear system `Ax = b` with the Kaczmarz method. The iterate is
+    stored in `solver.solution_vec`, which is aliased to the `x` supplied to 
+    `complete_solver`.
+
+# Arguments
+- `solver::KaczmarzRecipe`, a fully initialized realization of the Kaczmarz solver for a 
+    specific linear system.
+- `A::AbstractMatrix`, a coefficient matrix.
+- `b::AbstractVector`, a constant vector.
+
+# Returns
+- Returns `nothing`. Updates the `KaczmarzRecipe` and `solver.solution_vec` in place.
+
+# Throws
+- `DimensionMismatch` if `solver.solution_vec` is not of the same dimension as the number 
+    of columns of `A`, or if `b` is not of the same dimension as the number of rows of `A`.
+
+!!! note
+    The starting iterate is whatever `solver.solution_vec` contains, which is the `x` that
+    was given to `complete_solver`. To restart the solver from a different point, write the
+    new starting value into `solver.solution_vec` before calling this function.
+"""
+function rsolve!(solver::KaczmarzRecipe, A::AbstractMatrix, b::AbstractVector)
     reset_logger!(solver.log)
     # Check for dimension errors
-    if size(x,1) != size(A, 2)
+    if size(solver.solution_vec, 1) != size(A, 2)
         throw(
             DimensionMismatch(
-                "Dimension of `x`, $(size(x,1)) is different from number of columns in `A`,\
-                $(size(A,2))."
+                "Dimension of `solver.solution_vec`, $(size(solver.solution_vec,1)) is \
+                different from number of columns in `A`, $(size(A,2))."
             )
         )
     elseif size(b, 1) != size(A, 1)
@@ -335,7 +359,6 @@ function rsolve!(
 
     end
 
-    solver.solution_vec = x
     for i in 1:solver.log.max_it
         err = compute_error(solver.error, solver, A, b)
         # Update log adds value of err to log and checks stopping
@@ -345,7 +368,7 @@ function rsolve!(
         end
 
         # generate a new version of the compression matrix
-        update_compressor!(solver.compressor, x, A, b)
+        update_compressor!(solver.compressor, solver.solution_vec, A, b)
         # based on size of new compressor update views of matrix
         # this should not result in new allocations
         rows_s, cols_s =  size(solver.compressor)
@@ -365,4 +388,41 @@ function rsolve!(
     end
 
     return nothing 
+end
+
+"""
+    rsolve!(
+        solver::KaczmarzRecipe, 
+        x::AbstractVector, 
+        A::AbstractMatrix, 
+        b::AbstractVector
+    )
+
+A function that solves the linear system `Ax = b` with the Kaczmarz method, using `x` as 
+    the starting iterate. It points `solver.solution_vec` at `x` and then calls 
+    `rsolve!(solver, A, b)`.
+
+# Arguments
+- `solver::KaczmarzRecipe`, a fully initialized realization of the Kaczmarz solver for a 
+    specific linear system.
+- `x::AbstractVector`, a vector for the proposed solution.
+- `A::AbstractMatrix`, a coefficient matrix.
+- `b::AbstractVector`, a constant vector.
+
+# Returns
+- Returns `nothing`. Updates the `KaczmarzRecipe` and `x` in place.
+
+!!! note
+    If `x` is not of the same type as the `x` that was given to `complete_solver`, it is
+    converted when it is stored in `solver.solution_vec`, which makes a copy. In that case
+    the solution is found in `solver.solution_vec` and not in `x`.
+"""
+function rsolve!(
+    solver::KaczmarzRecipe, 
+    x::AbstractVector, 
+    A::AbstractMatrix, 
+    b::AbstractVector
+)
+    solver.solution_vec = x
+    return rsolve!(solver, A, b)
 end
