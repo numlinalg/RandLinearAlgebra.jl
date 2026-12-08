@@ -131,9 +131,7 @@ A mutable structure containing all information relevant to the Kaczmarz solver. 
     Will be set to be the largest possible block size.
 - `compressed_vec::AbstractVector`, a vector container for storing the compressed constant
     vector. Will be set to be the largest possible block size.
-- `solution_vec::AbstractVector`, a vector container for storing the solution to the linear
-    system.
-- `update_vec::AbstractVector`, a vector container for storing the update to the linear 
+- `update_vec::AbstractVector`, a vector container for storing the update to the linear
     system.
 - `mat_view::SubArray`, a container for storing a view of compressed matrix container. 
     Using views here allows for variable block sizes.
@@ -158,7 +156,6 @@ mutable struct KaczmarzRecipe{
     alpha::Float64
     compressed_mat::M
     compressed_vec::V
-    solution_vec::Vector{T}
     update_vec::Vector{T}
     mat_view::MV
     vec_view::VV
@@ -218,7 +215,6 @@ function complete_solver(
     sub_solver = complete_sub_solver(ingredients.sub_solver, compressed_mat, compressed_vec)
     mat_view = view(compressed_mat, 1:sample_size, :)
     vec_view = view(compressed_vec, 1:sample_size)
-    solution_vec = x
     update_vec = zeros(eltype(x), cols_a)
     return KaczmarzRecipe{
         eltype(A), 
@@ -238,7 +234,6 @@ function complete_solver(
         alpha,
         compressed_mat,
         compressed_vec,
-        solution_vec,
         update_vec,
         mat_view,
         vec_view
@@ -246,65 +241,67 @@ function complete_solver(
 end
 
 """
-    kaczmarz_update!(solver::KaczmarzRecipe)
+    kaczmarz_update!(solver::KaczmarzRecipe, x::AbstractVector)
 
-A function that performs the Kaczmarz update when the compression dimension is one. 
-    If ``a`` is the resulting compression of the coefficient matrix, 
-    and ``c`` is the resulting compression of the constant vector, 
-    then we perform the update: ``x = x - \\alpha (a^\\top x -c) / \\|a\\|_2^2``. 
+A function that performs the Kaczmarz update when the compression dimension is one.
+    If ``a`` is the resulting compression of the coefficient matrix,
+    and ``c`` is the resulting compression of the constant vector,
+    then we perform the update: ``x = x - \\alpha (a^\\top x -c) / \\|a\\|_2^2``.
 
 # Arguments
 - `solver::KaczmarzRecipe`, the solver information required for performing the update.
+- `x::AbstractVector`, the solution vector that is updated in place.
 
 # Returns
 - returns `nothing`
 """
-function kaczmarz_update!(solver::KaczmarzRecipe)
+function kaczmarz_update!(solver::KaczmarzRecipe, x::AbstractVector)
     # when the constant vector is a zero dimensional subArray we know that we should perform
     # the one dimension kaczmarz update
 
     # check that the row is non-zero
     if !iszero(solver.mat_view)
         # Compute the projection scaling (bi - dot(ai,x)) / ||ai||^2
-        scaling = solver.alpha * (dotu(solver.mat_view, solver.solution_vec) 
-            - solver.vec_view[1]) 
+        scaling = solver.alpha * (dotu(solver.mat_view, x)
+            - solver.vec_view[1])
         scaling /= dot(solver.mat_view, solver.mat_view)
-        # udpate the solution computes solution_vec = solution_vec - scaling * mat_view'
-        axpby!(-scaling, solver.mat_view', 1.0, solver.solution_vec)
+        # udpate the solution computes x = x - scaling * mat_view'
+        axpby!(-scaling, solver.mat_view', 1.0, x)
     end
     return nothing
 end
 
 
 """
-    kaczmarz_update_block!(solver::KaczmarzRecipe)
+    kaczmarz_update_block!(solver::KaczmarzRecipe, x::AbstractVector)
 
-A function that performs the kaczmarz update when the compression dim is greater than 1.  
-    In the block case where the compressed matrix ``\\tilde A``, and the compressed 
-    contant vector ``\\tilde b``, we perform the updated: 
+A function that performs the kaczmarz update when the compression dim is greater than 1.
+    In the block case where the compressed matrix ``\\tilde A``, and the compressed
+    contant vector ``\\tilde b``, we perform the updated:
     ``x = x - \\alpha \\tilde A^\\top (\\tilde A \\tilde A^\\top)^\\dagger
     (\\tilde Ax-\\tilde b)``.
 
 # Arguments
 - `solver::KaczmarzRecipe`, the solver information required for performing the update.
+- `x::AbstractVector`, the solution vector that is updated in place.
 
 # Returns
 - returns `nothing`
 """
-function kaczmarz_update_block!(solver::KaczmarzRecipe)
+function kaczmarz_update_block!(solver::KaczmarzRecipe, x::AbstractVector)
     # when the constant vector is a one dimensional subArray we know that we should perform
     # the one dimension kaczmarz update
     if !iszero(solver.mat_view)
         # sub-solver needs to designed for new compressed matrix
         update_sub_solver!(solver.sub_solver, solver.mat_view)
-        # Compute the block residual 
-        # (computes solver.vec_view - solver.mat_view * solver.solution_vec)
-        mul!(solver.vec_view, solver.mat_view, solver.solution_vec, -1.0, 1.0)
-        # use sub-solver to find update the solution (solves min ||tilde A - tilde b|| and 
+        # Compute the block residual
+        # (computes solver.vec_view - solver.mat_view * x)
+        mul!(solver.vec_view, solver.mat_view, x, -1.0, 1.0)
+        # use sub-solver to find update the solution (solves min ||tilde A - tilde b|| and
         # stores in update_vec)
         ldiv!(solver.update_vec, solver.sub_solver, solver.vec_view)
-        # computes solver.solution_vec = solver.solution_vec + alpha * solver.update_vec
-        axpby!(solver.alpha, solver.update_vec, 1.0, solver.solution_vec)
+        # computes x = x + alpha * solver.update_vec
+        axpby!(solver.alpha, solver.update_vec, 1.0, x)
     end
 
     return nothing
@@ -335,9 +332,8 @@ function rsolve!(
 
     end
 
-    solver.solution_vec = x
     for i in 1:solver.log.max_it
-        err = compute_error(solver.error, solver, A, b)
+        err = compute_error(solver.error, solver, x, A, b)
         # Update log adds value of err to log and checks stopping
         update_logger!(solver.log, err, i)
         if solver.log.converged
@@ -357,9 +353,9 @@ function rsolve!(
         mul!(solver.vec_view, solver.compressor, b)
         # Solve the undetermined sketched linear system and update the solution
         if size(solver.vec_view, 1) == 1
-            kaczmarz_update!(solver)
+            kaczmarz_update!(solver, x)
         else
-            kaczmarz_update_block!(solver)
+            kaczmarz_update_block!(solver, x)
         end
 
     end

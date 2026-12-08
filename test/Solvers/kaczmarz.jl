@@ -74,8 +74,14 @@ function RandLinearAlgebra.complete_error(
     return KTestErrorRecipe(zeros(typeof(error.g), size(A, 1)))
 end
 
-function RandLinearAlgebra.compute_error(error::KTestErrorRecipe, solver, A, b)
-    error.residual = A * solver.solution_vec - b
+function RandLinearAlgebra.compute_error(
+    error::KTestErrorRecipe,
+    solver::SolverRecipe,
+    x::AbstractVector,
+    A::AbstractMatrix,
+    b::AbstractVector
+)
+    error.residual = A * x - b
     return norm(error.residual)
 end
 
@@ -238,12 +244,11 @@ end
             :log, 
             :error, 
             :sub_solver, 
-            :alpha, 
-            :compressed_mat, 
-            :compressed_vec, 
-            :solution_vec, 
-            :update_vec, 
-            :mat_view, 
+            :alpha,
+            :compressed_mat,
+            :compressed_vec,
+            :update_vec,
+            :mat_view,
             :vec_view
         )
         @test fieldtypes(KaczmarzRecipe) == (
@@ -251,14 +256,13 @@ end
             LoggerRecipe,
             SolverErrorRecipe,
             SubSolverRecipe,
-            Float64, 
-            AbstractArray, 
-            AbstractVector, 
-            Vector{T} where T<:Number, 
+            Float64,
+            AbstractArray,
+            AbstractVector,
             Vector{T} where T<:Number,
-            SubArray, 
             SubArray,
-        )  
+            SubArray,
+        )
     end
 
     @testset "Kaczmarz: Complete Solver" begin
@@ -366,7 +370,6 @@ end
             @test typeof(solver_rec.alpha) == Float64
             @test typeof(solver_rec.compressed_mat) == Matrix{Float64}
             @test typeof(solver_rec.compressed_vec) == Vector{Float64}
-            @test typeof(solver_rec.solution_vec) == Vector{Float64}
             @test typeof(solver_rec.update_vec) == Vector{Float64}
             @test typeof(solver_rec.mat_view) <: SubArray
             @test typeof(solver_rec.vec_view) <: SubArray
@@ -379,7 +382,6 @@ end
             
             # test values of entries
             solver_rec.alpha == alpha
-            solver_rec.solution_vec == x
             solver_rec.update_vec == zeros(n_cols)
         end
  
@@ -432,7 +434,6 @@ end
             @test typeof(solver_rec.alpha) == Float64
             @test typeof(solver_rec.compressed_mat) == SparseMatrixCSC{Float64, Int64} 
             @test typeof(solver_rec.compressed_vec) == Vector{Float64}
-            @test typeof(solver_rec.solution_vec) == Vector{Float64}
             @test typeof(solver_rec.update_vec) == Vector{Float64}
             @test typeof(solver_rec.mat_view) <: SubArray
             @test typeof(solver_rec.vec_view) <: SubArray
@@ -445,7 +446,6 @@ end
             
             # test values of entries
             solver_rec.alpha == alpha
-            solver_rec.solution_vec == x
             solver_rec.update_vec == zeros(n_cols)
         end
 
@@ -504,7 +504,6 @@ end
             @test typeof(solver_rec.alpha) == Float64
             @test typeof(solver_rec.compressed_mat) == Matrix{Float64}
             @test typeof(solver_rec.compressed_vec) == SparseVector{Float64, Int64}
-            @test typeof(solver_rec.solution_vec) == Vector{Float64}
             @test typeof(solver_rec.update_vec) == Vector{Float64}
             @test typeof(solver_rec.mat_view) <: SubArray
             @test typeof(solver_rec.vec_view) <: SubArray
@@ -517,7 +516,6 @@ end
             
             # test values of entries
             solver_rec.alpha == alpha
-            solver_rec.solution_vec == x
             solver_rec.update_vec == zeros(n_cols)
         end
 
@@ -555,15 +553,15 @@ end
                 sA = solver_rec.compressor * A 
                 solver_rec.vec_view = view(sb, 1:1)
                 solver_rec.mat_view = view(sA, 1:comp_dim, :)
-                solver_rec.solution_vec = deepcopy(x) 
-                
+                x_update = deepcopy(x)
+
                 # compute comparison update
                 sc = (dot(conj(sA), x) - sb[1]) / dot(sA, sA) * alpha
                 test_sol = x - sc * adjoint(sA)
-    
+
                 # compute the update
-                RandLinearAlgebra.kaczmarz_update!(solver_rec)
-                @test solver_rec.solution_vec ≈ test_sol
+                RandLinearAlgebra.kaczmarz_update!(solver_rec, x_update)
+                @test x_update ≈ test_sol
             end
             
             # Test when we have a sprase matrix and sampling compressor
@@ -595,15 +593,15 @@ end
                 sA = solver_rec.compressor * A 
                 solver_rec.vec_view = view(sb, 1:comp_dim)
                 solver_rec.mat_view = view(sA, 1:comp_dim, :)
-                solver_rec.solution_vec = deepcopy(x) 
-    
+                x_update = deepcopy(x)
+
                 # compute comparison update
                 sc = (dot(conj(sA), x) - sb[1]) / dot(sA, sA) * alpha
                 test_sol = x - sc * adjoint(sA)
-    
+
                 # compute the update
-                RandLinearAlgebra.kaczmarz_update!(solver_rec)
-                @test solver_rec.solution_vec ≈ test_sol
+                RandLinearAlgebra.kaczmarz_update!(solver_rec, x_update)
+                @test x_update ≈ test_sol
             end
         
         end
@@ -641,14 +639,14 @@ end
                 sA = solver_rec.compressor * A 
                 solver_rec.vec_view = view(sb, 1:comp_dim)
                 solver_rec.mat_view = view(sA, 1:comp_dim, :)
-                solver_rec.solution_vec = deepcopy(x) 
-    
+                x_update = deepcopy(x)
+
                 # compute comparison update
                 test_sol =  x + lq(Array(sA)) \ (sb - sA * x)
-    
+
                 # compute the update
-                RandLinearAlgebra.kaczmarz_update_block!(solver_rec)
-                @test solver_rec.solution_vec ≈ test_sol
+                RandLinearAlgebra.kaczmarz_update_block!(solver_rec, x_update)
+                @test x_update ≈ test_sol
             end
             
             # test that this works with a sparse matrix and sampling compressor
@@ -680,14 +678,14 @@ end
             #     sA = solver_rec.compressor * A 
             #     solver_rec.vec_view = view(sb, 1:comp_dim)
             #     solver_rec.mat_view = view(sA, 1:comp_dim, :)
-            #     solver_rec.solution_vec = deepcopy(x) 
-    
+            #     x_update = deepcopy(x)
+
             #     # compute comparison update
             #     test_sol =  x + lq(Array(sA)) \ (sb - sA * x)
-    
+
             #     # compute the update
-            #     RandLinearAlgebra.kaczmarz_update_block!(solver_rec)
-            #     @test solver_rec.solution_vec ≈ test_sol
+            #     RandLinearAlgebra.kaczmarz_update_block!(solver_rec, x_update)
+            #     @test x_update ≈ test_sol
             # end
     
         end
