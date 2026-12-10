@@ -307,8 +307,11 @@ and stores it in `solver.residual_vec`.
 - returns `nothing`
 """
 function colproj_update_block!(solver::ColumnProjectionRecipe)
-    # update the subsolver and solve for update vector
+    # update the subsolver and solve for update vector. Iterative sub-solvers use the
+    # incoming vector as their initial iterate, so the previous iteration's update is
+    # cleared first
     update_sub_solver!(solver.sub_solver, solver.mat_view)
+    fill!(solver.update_vec, zero(eltype(solver.update_vec)))
     ldiv!(solver.update_vec, solver.sub_solver, solver.residual_vec)
 
     # x_+ = x + alpha * S * update_vec

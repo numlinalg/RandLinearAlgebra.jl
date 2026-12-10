@@ -29,8 +29,8 @@ Base.eltype(A::GaussianRecipe) = eltype(A.op)
     @testset "LSQR SubSolver" begin
         @test supertype(LSQRSolver{NoPreconditioner}) == KrylovSubSolver
         @test supertype(KrylovSubSolver) == SubSolver
-        @test fieldnames(LSQRSolver) == (:max_it, :atol, :btol, :zero_init, :precond)
-        @test fieldtypes(LSQRSolver) == (Int64, Float64, Float64, Bool, Any)
+        @test fieldnames(LSQRSolver) == (:max_it, :atol, :btol, :precond)
+        @test fieldtypes(LSQRSolver) == (Int64, Float64, Float64, Any)
 
         # Test the default constructor
         let ss = LSQRSolver()
@@ -38,7 +38,6 @@ Base.eltype(A::GaussianRecipe) = eltype(A.op)
             @test ss.max_it == 0
             @test ss.atol == 1e-8
             @test ss.btol == 1e-8
-            @test ss.zero_init
             @test ss.precond == NoPreconditioner()
         end
 
@@ -48,14 +47,12 @@ Base.eltype(A::GaussianRecipe) = eltype(A.op)
                 max_it = 5,
                 atol = 1e-4,
                 btol = 1e-6,
-                zero_init = false,
                 precond = precond
             )
 
             @test ss.max_it == 5
             @test ss.atol == 1e-4
             @test ss.btol == 1e-6
-            @test !ss.zero_init
             @test ss.precond === precond
         end
 
@@ -69,13 +66,12 @@ Base.eltype(A::GaussianRecipe) = eltype(A.op)
         @test supertype(LSQRSolverRecipe) == KrylovSubSolverRecipe
         @test supertype(KrylovSubSolverRecipe) == SubSolverRecipe
         @test fieldnames(LSQRSolverRecipe) ==
-            (:A, :max_it, :atol, :btol, :zero_init, :u, :v, :w, :precond, :t, :s)
+            (:A, :max_it, :atol, :btol, :u, :v, :w, :precond, :t, :s)
         @test fieldtypes(LSQRSolverRecipe) == (
             Any,
             Int64,
             Float64,
             Float64,
-            Bool,
             AbstractVector,
             AbstractVector,
             AbstractVector,
@@ -115,7 +111,6 @@ Base.eltype(A::GaussianRecipe) = eltype(A.op)
                 @test ss_recipe.max_it == 7
                 @test ss_recipe.atol == 1e-4
                 @test ss_recipe.btol == 1e-6
-                @test ss_recipe.zero_init
                 @test ss_recipe.precond == NoPreconditioner()
                 @test size(ss_recipe.u) == (12,)
                 @test size(ss_recipe.v) == (3,)
@@ -130,7 +125,7 @@ Base.eltype(A::GaussianRecipe) = eltype(A.op)
         # A preconditioner should be stored and should allocate the work buffers
         for type in [Float32, Float64, ComplexF32, ComplexF64]
             let precond = Diagonal(ones(type, 12)),
-                ss = LSQRSolver(; zero_init = false, precond = precond),
+                ss = LSQRSolver(; precond = precond),
                 A = rand(type, 12, 3),
                 ss_recipe = complete_sub_solver(ss, A)
 
@@ -141,7 +136,6 @@ Base.eltype(A::GaussianRecipe) = eltype(A.op)
                     typeof(precond)
                 }
                 @test ss_recipe.precond === precond
-                @test !ss_recipe.zero_init
                 @test size(ss_recipe.t) == (12,)
                 @test size(ss_recipe.s) == (12,)
             end
@@ -345,25 +339,12 @@ Base.eltype(A::GaussianRecipe) = eltype(A.op)
 
     @testset "LSQR SubSolver: Initial Solution" begin
         Random.seed!(1013)
-        # With `zero_init` the contents of the solution vector should be discarded
-        let ss = LSQRSolver(; atol = 1e-12, btol = 1e-12, max_it = 100),
-            A = rand(12, 3),
-            b = rand(12),
-            ss_recipe = complete_sub_solver(ss, A),
-            x_sol = 1e3 .* rand(3)
-
-            x_true = qr(A) \ b
-            ldiv!(x_sol, ss_recipe, b)
-            @test x_sol ≈ x_true
-        end
-
-        # Without `zero_init` the solution vector is the initial iterate, and starting
-        # from zero should reproduce the same solution
+        # The solution vector is the initial iterate, and starting from zero should give
+        # the least squares solution
         let ss = LSQRSolver(;
                 atol = 1e-12,
                 btol = 1e-12,
-                max_it = 100,
-                zero_init = false
+                max_it = 100
             ),
             A = rand(12, 3),
             b = rand(12),
@@ -379,8 +360,7 @@ Base.eltype(A::GaussianRecipe) = eltype(A.op)
         let ss = LSQRSolver(;
                 atol = 1e-12,
                 btol = 1e-12,
-                max_it = 100,
-                zero_init = false
+                max_it = 100
             ),
             A = rand(12, 3),
             b = rand(12),
@@ -394,18 +374,13 @@ Base.eltype(A::GaussianRecipe) = eltype(A.op)
 
         # Starting from a nearby point should need fewer iterations than starting from
         # zero, which confirms the initial residual is formed from the initial iterate
-        let A = rand(12, 3),
+        let ss = LSQRSolver(; atol = 1e-12, btol = 1e-12, max_it = 1),
+            A = rand(12, 3),
             b = rand(12),
             x_true = qr(A) \ b
 
-            let warm = complete_sub_solver(
-                    LSQRSolver(; atol = 1e-12, btol = 1e-12, max_it = 1,
-                        zero_init = false),
-                    A
-                ),
-                cold = complete_sub_solver(
-                    LSQRSolver(; atol = 1e-12, btol = 1e-12, max_it = 1), A
-                ),
+            let warm = complete_sub_solver(ss, A),
+                cold = complete_sub_solver(ss, A),
                 x_warm = x_true .+ 1e-6,
                 x_cold = zeros(3)
 
@@ -504,7 +479,7 @@ Base.eltype(A::GaussianRecipe) = eltype(A.op)
             b = A * x_true,
             precond = Diagonal(rand(8) .+ 1.0),
             ss = LSQRSolver(; atol = 1e-12, btol = 1e-12, max_it = 100,
-                zero_init = false, precond = precond),
+                precond = precond),
             ss_recipe = complete_sub_solver(ss, A),
             x_sol = x_true .+ 1e-6
 

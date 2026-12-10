@@ -43,8 +43,6 @@ The preconditioner is applied through `ldiv!`, so it is the inverse of ``N`` tha
 - `max_it::Int64`, the maximum number of LSQR iterations.
 - `atol::Float64`, the tolerance on the relative error in the matrix ``A``.
 - `btol::Float64`, the tolerance on the relative error in the vector ``b``.
-- `zero_init::Bool`, whether the solution vector supplied to `ldiv!` is set to zero before
-    the iteration begins. If `false` the vector is used as the initial iterate ``x_0``.
 - `precond::P`, the left preconditioner ``N``, whose inverse is applied to the system, or
     `NoPreconditioner()` if none is applied.
 
@@ -53,7 +51,6 @@ The preconditioner is applied through `ldiv!`, so it is the inverse of ``N`` tha
         max_it::Int64 = 0,
         atol::Float64 = 1e-8,
         btol::Float64 = 1e-8,
-        zero_init::Bool = true,
         precond = NoPreconditioner()
     )
 
@@ -64,8 +61,6 @@ The preconditioner is applied through `ldiv!`, so it is the inverse of ``N`` tha
     this value is `1e-8`.
 - `btol::Float64`, the tolerance on the relative error in the vector ``b``. By default
     this value is `1e-8`.
-- `zero_init::Bool`, whether the solution vector supplied to `ldiv!` is set to zero before
-    the iteration begins. By default this value is `true`.
 - `precond`, the left preconditioner ``N``. Any object `N` may be supplied provided that
     it implements the two in-place solves `ldiv!(y, N, x)`, which computes
     ``y = N^{-1} x``, and `ldiv!(y, N', x)`, which computes ``y = N^{-*} x``. The
@@ -106,16 +101,16 @@ The preconditioner is applied through `ldiv!`, so it is the inverse of ``N`` tha
 
 !!! note
     The vector `b` supplied to `ldiv!` is always the full constant vector of the system
-    and never a residual. When `zero_init` is `false` the initial residual
-    ``b - A x_0`` is formed internally from the incoming solution vector.
+    and never a residual. The incoming solution vector is used as the initial iterate
+    ``x_0`` and the initial residual ``b - A x_0`` is formed internally from it, so it is
+    the caller's responsibility to set it to zero if that is the desired starting point.
 """
 mutable struct LSQRSolver{P} <: KrylovSubSolver
     max_it::Int64
     atol::Float64
     btol::Float64
-    zero_init::Bool
     precond::P
-    function LSQRSolver(max_it, atol, btol, zero_init, precond::P) where {P}
+    function LSQRSolver(max_it, atol, btol, precond::P) where {P}
         if max_it < 0
             throw(ArgumentError("Field `max_it` must be non-negative."))
         elseif atol < 0
@@ -124,7 +119,7 @@ mutable struct LSQRSolver{P} <: KrylovSubSolver
             throw(ArgumentError("Field `btol` must be non-negative."))
         end
 
-        return new{P}(max_it, atol, btol, zero_init, precond)
+        return new{P}(max_it, atol, btol, precond)
     end
 
 end
@@ -133,10 +128,9 @@ function LSQRSolver(;
     max_it::Int64 = 0,
     atol::Float64 = 1e-8,
     btol::Float64 = 1e-8,
-    zero_init::Bool = true,
     precond = NoPreconditioner()
 )
-    return LSQRSolver(max_it, atol, btol, zero_init, precond)
+    return LSQRSolver(max_it, atol, btol, precond)
 end
 
 """
@@ -162,8 +156,6 @@ A mutable type containing information relevant to solving the linear subsystems 
     columns of `A` is used.
 - `atol::Float64`, the tolerance on the relative error in the matrix ``A``.
 - `btol::Float64`, the tolerance on the relative error in the vector ``b``.
-- `zero_init::Bool`, whether the solution vector supplied to `ldiv!` is set to zero before
-    the iteration begins. If `false` the vector is used as the initial iterate ``x_0``.
 - `u::V`, a buffer for the left Lanczos vector, of length equal to the rows of `A`.
 - `v::V`, a buffer for the right Lanczos vector, of length equal to the columns of `A`.
 - `w::V`, a buffer for the search direction, of length equal to the columns of `A`.
@@ -184,7 +176,6 @@ mutable struct LSQRSolverRecipe{
     max_it::Int64
     atol::Float64
     btol::Float64
-    zero_init::Bool
     u::V
     v::V
     w::V
@@ -300,7 +291,6 @@ function _complete_sub_solver(solver::LSQRSolver, A)
         solver.max_it,
         solver.atol,
         solver.btol,
-        solver.zero_init,
         u,
         v,
         w,
@@ -360,15 +350,9 @@ end
 )
     T = eltype(solver.A)
     u = solver.u
-    if solver.zero_init
-        fill!(x, zero(eltype(x)))
-        copyto!(u, b)
-    else
-        # u = b - A * x
-        copyto!(u, b)
-        mul!(u, solver.A, x, -one(T), one(T))
-    end
-
+    # u = b - A * x
+    copyto!(u, b)
+    mul!(u, solver.A, x, -one(T), one(T))
     beta = norm(u)
     beta > 0 && (u ./= beta)
     return beta, norm(b)
@@ -382,21 +366,13 @@ end
     T = eltype(solver.A)
     u = solver.u
     t = solver.t
-    if solver.zero_init
-        fill!(x, zero(eltype(x)))
-        # u = N \ b, which is both the initial residual and the vector whose norm the
-        # `btol` criterion is relative to
-        ldiv!(u, solver.precond, b)
-        bnorm = norm(u)
-    else
-        # u = N \ (b - A * x)
-        copyto!(t, b)
-        mul!(t, solver.A, x, -one(T), one(T))
-        ldiv!(u, solver.precond, t)
-        ldiv!(t, solver.precond, b)
-        bnorm = norm(t)
-    end
-
+    # u = N \ (b - A * x)
+    copyto!(t, b)
+    mul!(t, solver.A, x, -one(T), one(T))
+    ldiv!(u, solver.precond, t)
+    # The `btol` criterion is relative to the norm of the preconditioned constant vector
+    ldiv!(t, solver.precond, b)
+    bnorm = norm(t)
     beta = norm(u)
     beta > 0 && (u ./= beta)
     return beta, bnorm
