@@ -300,8 +300,10 @@ function kaczmarz_update_block!(solver::KaczmarzRecipe)
         # Compute the block residual 
         # (computes solver.vec_view - solver.mat_view * solver.solution_vec)
         mul!(solver.vec_view, solver.mat_view, solver.solution_vec, -1.0, 1.0)
-        # use sub-solver to find update the solution (solves min ||tilde A - tilde b|| and 
-        # stores in update_vec)
+        # use sub-solver to find update the solution (solves min ||tilde A - tilde b|| and
+        # stores in update_vec). Iterative sub-solvers use the incoming vector as their
+        # initial iterate, so the previous iteration's update is cleared first
+        fill!(solver.update_vec, zero(eltype(solver.update_vec)))
         ldiv!(solver.update_vec, solver.sub_solver, solver.vec_view)
         # computes solver.solution_vec = solver.solution_vec + alpha * solver.update_vec
         axpby!(solver.alpha, solver.update_vec, 1.0, solver.solution_vec)
